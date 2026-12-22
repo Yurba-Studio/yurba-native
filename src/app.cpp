@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <yurba/html/codec.h>
+#include <yurba/html/js/engine.h>
 
 // in this file, not util.cpp: yurba-pack builds util.cpp without the engine
 std::string yurba::native::util::origin_of(const std::string& url)
@@ -41,6 +42,10 @@ namespace yurba
 
 		app::app(const app_options& options) : m(new impl)
 		{
+#if !defined(YURBA_NATIVE_BUILD_DLL)
+			html::js::answer_snapshot_switch();
+#endif
+
 			m->self = this;
 			m->link->self = this;
 			m->opt = options;

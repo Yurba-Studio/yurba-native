@@ -44,4 +44,5 @@ if(NOT YURBA_ANGLE_DIR)
 endif()
 # the DLL CRT from the SDK, for yurba_native_add_app
 file(GLOB YURBA_CRT_DLLS ${_yn_root}/bin/x64/vcruntime140*.dll ${_yn_root}/bin/x64/msvcp140*.dll)
+include(${CMAKE_CURRENT_LIST_DIR}/YurbaSnapshot.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/YurbaNativeApp.cmake)

@@ -74,8 +74,8 @@ it needs no engine sources:
 | --- | --- |
 | `include` | `yurba/native/native.h`, `yurba/native/c.h`, `yurba/native/native.d.ts` and the YurbaEmbed headers `yurba/native/native.h` includes |
 | `lib\x64` | `yurba-native.lib`, every static library of the engine and `v8_monolith.lib`; `yurba-native-dll.lib` |
-| `bin\x64` | `yurba-pack.exe`, `yurba-native.dll`, the CRT DLLs (`vcruntime140*.dll`, `msvcp140*.dll`), `libEGL.dll` and `libGLESv2.dll` |
-| `cmake` | `YurbaNativeConfig.cmake` (from `sdk/cmake`), `YurbaNativeApp.cmake` and `YurbaNativeLibs.cmake` |
+| `bin\x64` | `yurba-pack.exe`, `yurba-native.dll` with its `yurba-native.snapshot.bin`, the CRT DLLs (`vcruntime140*.dll`, `msvcp140*.dll`), `libEGL.dll` and `libGLESv2.dll` |
+| `cmake` | `YurbaNativeConfig.cmake` (from `sdk/cmake`), `YurbaNativeApp.cmake`, `YurbaNativeLibs.cmake`, and `YurbaSnapshot.cmake` with `WriteSnapshot.cmake` from YurbaHTML-JS |
 | `samples` | the Notes sample, with `sdk/samples/CMakeLists.txt` |
 
 The engine's libraries and their order are read from the link line of `yurba-native-notes` in `build.ninja` and

@@ -30,9 +30,10 @@ function(yurba_native_add_webgl target)
     endforeach()
 endfunction()
 
-# yurba_native_add_app(<target> UI <folder> [NO_WEBGL]): packs the folder into the exe's resources
+# yurba_native_add_app(<target> UI <folder> [NO_WEBGL] [SNAPSHOT]): packs the folder into the exe's resources.
+# SNAPSHOT: <exe>.snapshot.bin next to it, for a faster first start (yurba_add_snapshot)
 function(yurba_native_add_app target)
-    cmake_parse_arguments(YN "NO_WEBGL" "UI" "" ${ARGN})
+    cmake_parse_arguments(YN "NO_WEBGL;SNAPSHOT" "UI" "" ${ARGN})
     # the DLL CRT next to the exe (YURBA_CRT_DLLS: from the SDK or the engine's build)
     foreach(_dll ${YURBA_CRT_DLLS})
         add_custom_command(TARGET ${target} POST_BUILD
@@ -40,6 +41,9 @@ function(yurba_native_add_app target)
     endforeach()
     if(NOT YN_NO_WEBGL)
         yurba_native_add_webgl(${target})
+    endif()
+    if(YN_SNAPSHOT)
+        yurba_add_snapshot(${target})
     endif()
     get_filename_component(_ui ${YN_UI} ABSOLUTE)
     file(GLOB_RECURSE _files CONFIGURE_DEPENDS ${_ui}/*)

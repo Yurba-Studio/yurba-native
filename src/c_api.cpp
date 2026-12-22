@@ -1,4 +1,5 @@
 #include <yurba/native/c.h>
+#include <yurba/html/js/engine.h>
 #include "native_impl.h"
 
 using namespace yurba::native;
@@ -203,3 +204,11 @@ extern "C"
 		delete call;
 	}
 }
+
+#if defined(YURBA_NATIVE_BUILD_DLL)
+// for yurba-snapshot, which makes the file next to this DLL (YurbaHTML-JS/cmake/YurbaSnapshot.cmake)
+extern "C" __declspec(dllexport) int yurba_write_snapshot(const wchar_t* file)
+{
+	return file && yurba::html::js::write_snapshot(file) ? 1 : 0;
+}
+#endif

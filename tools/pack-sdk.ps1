@@ -60,15 +60,17 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stage 'cmake') | Out-Null
 
 Put (Join-Path $dist 'yurba-pack.exe') 'bin\x64'
 Put (Join-Path $dist 'yurba-native.dll') 'bin\x64'
+Put (Join-Path $dist 'yurba-native.snapshot.bin') 'bin\x64'
 # the DLL CRT the build put next to the DLL (Visual Studio's redist files, free to ship)
 Get-ChildItem $dist -Filter *.dll | Where-Object Name -match '^(vcruntime|msvcp)140' | ForEach-Object { Put $_.FullName 'bin\x64' }
 foreach ($dll in 'libEGL.dll', 'libGLESv2.dll') { Put (Join-Path $workspace "deps\angle\$dll") 'bin\x64' }
 
-foreach ($h in 'yurba/native/native.h', 'yurba/native/c.h', 'yurba/native/native.d.ts') { Put (Join-Path $root "include\$h") 'include' }
-foreach ($h in 'yurba/embed/embed.h', 'yurba/embed/bridge.h', 'yurba/embed/json.h') { Put (Join-Path $embed "include\$h") 'include' }
+foreach ($h in 'yurba/native/native.h', 'yurba/native/c.h', 'yurba/native/native.d.ts') { Put (Join-Path $root "include\$h") (Split-Path "include\$h") }
+foreach ($h in 'yurba/embed/embed.h', 'yurba/embed/bridge.h', 'yurba/embed/json.h') { Put (Join-Path $embed "include\$h") (Split-Path "include\$h") }
 
 Put (Join-Path $root 'sdk\cmake\YurbaNativeConfig.cmake') 'cmake'
 Put (Join-Path $root 'cmake\YurbaNativeApp.cmake') 'cmake'
+foreach ($f in 'YurbaSnapshot.cmake', 'WriteSnapshot.cmake') { Put (Join-Path $workspace "YurbaHTML-JS\cmake\$f") 'cmake' }
 Put (Join-Path $root 'sdk\samples\CMakeLists.txt') 'samples'
 foreach ($f in 'main.cpp', 'notes.rc', 'notes.ico') { Put (Join-Path $root "samples\notes\$f") 'samples\notes' }
 Get-ChildItem (Join-Path $root 'samples\notes\ui') -File | ForEach-Object { Put $_.FullName 'samples\notes\ui' }

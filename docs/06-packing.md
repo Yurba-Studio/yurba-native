@@ -12,9 +12,13 @@ target_link_libraries(notes PRIVATE yurba-native)
 yurba_native_add_app(notes UI ui)            # NO_WEBGL to skip the ANGLE DLLs
 ```
 
-`yurba_native_add_app(<target> UI <folder> [NO_WEBGL])` packs the folder with `yurba-pack` into `<target>_ui.ynpk`
+`yurba_native_add_app(<target> UI <folder> [NO_WEBGL] [SNAPSHOT])` packs the folder with `yurba-pack` into `<target>_ui.ynpk`
 whenever a file in it changes, embeds it as the `YURBA_NATIVE_UI` resource, and copies the CRT DLLs and
 `libEGL.dll`/`libGLESv2.dll` next to the exe ([WebGL](03-api.md#webgl)).
+
+`SNAPSHOT` also makes `<target>.snapshot.bin` next to the exe after each link, about 5 MB to ship with it: the engine's
+start state, which the first start otherwise makes itself ([the snapshot file](https://github.com/Yurba-Studio/yurba-html-js/blob/main/docs/02-building.md#the-snapshot-file)).
+The build runs the exe for it, and `app` answers before it opens anything, so the `app` comes first in `main`.
 
 ## Without CMake
 

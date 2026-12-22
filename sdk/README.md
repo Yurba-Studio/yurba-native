@@ -17,14 +17,14 @@ yurba_native_add_app(app UI ui)          # the ui folder is packed into the exe 
 | --- | --- |
 | `include` | `yurba/native/native.h` (C++), `yurba/native/c.h` (C), `yurba/native/native.d.ts` (the pages' `yurba.native` types) and the YurbaEmbed headers it includes |
 | `lib\x64` | `yurba-native.lib` and the engine's libraries, V8 (`v8_monolith.lib`) among them; `yurba-native-dll.lib` |
-| `bin\x64` | `yurba-pack.exe`, `yurba-native.dll` (the C API), the CRT DLLs (`vcruntime140*.dll`, `msvcp140*.dll`), `libEGL.dll` and `libGLESv2.dll` for WebGL |
+| `bin\x64` | `yurba-pack.exe`, `yurba-native.dll` (the C API) and its `yurba-native.snapshot.bin`, the CRT DLLs (`vcruntime140*.dll`, `msvcp140*.dll`), `libEGL.dll` and `libGLESv2.dll` for WebGL |
 | `cmake` | `YurbaNativeConfig.cmake` for [`find_package`](https://cmake.org/cmake/help/latest/command/find_package.html), with `yurba_native_add_app` and `yurba_native_add_webgl` |
 | `samples` | the Notes sample |
 
 The targets: `yurba-native` (C++, `yurba/native/native.h`; brings the engine, the Windows libraries and an 8 MB stack),
 `yurba-native-c` (C, `yurba/native/c.h` over `yurba-native.dll`) and `yurba-pack`. `yurba_native_add_app` copies the CRT
 DLLs, `libEGL.dll` and `libGLESv2.dll` next to the exe; ship them with the program, with `LICENSE` and
-`THIRD_PARTY_NOTICES.txt`. A program that uses `yurba-native-c` ships `yurba-native.dll` next to it as well.
+`THIRD_PARTY_NOTICES.txt`. A program that uses `yurba-native-c` ships `yurba-native.dll` and `yurba-native.snapshot.bin` next to it as well.
 
 ## Requirements
 
