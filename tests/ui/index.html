@@ -1,0 +1,105 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>native test</title>
+<style>
+html, body { margin: 0; height: 100%; font: 14px sans-serif; background: #fff; }
+#bar { -webkit-app-region: drag; height: 40px; background: #dde; display: flex; align-items: center; }
+#bar button { margin-left: 200px; width: 80px; height: 30px; }
+#bar .nodrag { app-region: no-drag; width: 60px; height: 40px; margin-left: 20px; background: #ccd; }
+#click { position: absolute; left: 20px; top: 80px; width: 120px; height: 40px; }
+#field { position: absolute; left: 20px; top: 140px; width: 200px; height: 30px; font: 16px sans-serif; }
+#zone { position: absolute; left: 300px; top: 80px; width: 120px; height: 100px; }
+#file { position: absolute; left: 300px; top: 200px; width: 150px; height: 30px; }
+#para { position: absolute; left: 20px; top: 250px; margin: 0; }
+#status { position: absolute; left: 20px; top: 300px; }
+</style>
+</head>
+<body>
+<div id="bar"><button id="barbutton">x</button><div class="nodrag"></div></div>
+<button id="click">click</button>
+<input id="field">
+<div id="zone"></div>
+<input type="file" id="file" accept=".txt">
+<p id="para">Plain text for reading</p>
+<div id="status" role="status"></div>
+<script>
+'use strict';
+const n = yurba.native;
+const report = (name, ok, detail) => yurba.send('result', { name, ok: !!ok, detail: detail === undefined ? '' : String(detail) });
+const expectReject = async (name, p, part) => {
+  try { await p; report(name, false, 'resolved'); }
+  catch (e) { report(name, String(e.message).includes(part), e.message); }
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+document.getElementById('click').addEventListener('click', () => yurba.send('clicked'));
+document.getElementById('field').addEventListener('input', (e) => yurba.send('typed', e.target.value));
+yurba.on('window:files-dropped', (d) => yurba.send('dropped', d));
+const zone = document.getElementById('zone');
+zone.addEventListener('dragover', (e) => e.preventDefault());
+zone.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  yurba.send('page-drop', f ? f.name + '=' + await f.text() : 'none');
+});
+document.getElementById('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  yurba.send('chosen', f ? f.name + '=' + await f.text() : 'none');
+});
+yurba.on('menu:click', (d) => yurba.send('menu', d));
+yurba.on('app:accelerator', (d) => yurba.send('accel', d));
+yurba.on('check-input', () => yurba.send('field', document.getElementById('field').value));
+
+async function run() {
+  report('typeof yurba.native', typeof n === 'function', typeof n);
+  report('add', (await n.test.add(2, 3)) === 5);
+  report('context window', (await n.test.whoami()) === (await n.window.id()));
+  report('deferred from a thread', (await n.test.slow(7)) === 14);
+  await expectReject('throw rejects', n.test.fail(), 'boom');
+  await expectReject('unknown function', n.nope.nothing(), 'not a function');
+  await expectReject('dropped reply', n.test.drop(), 'without an answer');
+  const bytes = await n.test.echo(new Uint8Array([0, 1, 127, 128, 255]));
+  report('bytes round trip', bytes instanceof Uint8Array && same(Array.from(bytes), [0, 1, 127, 128, 255]), bytes && Array.from(bytes));
+  report('unicode', (await n.test.echo('привет 😀 "q"\\')) === 'привет 😀 "q"\\');
+  report('void is undefined', (await n.test.nothing()) === undefined);
+
+  const info = await n.app.info();
+  report('app.info', info.name === 'YurbaNative test' && info.paths.data.length > 3 && Array.isArray(info.args), JSON.stringify(info.args));
+
+  await n.fs.remove('t', { recursive: true, force: true });
+  await n.fs.writeText('t/a.txt', 'привет');
+  report('fs.readText', (await n.fs.readText('t/a.txt')) === 'привет');
+  report('fs.exists', (await n.fs.exists('t/a.txt')) && !(await n.fs.exists('t/none.txt')));
+  report('fs.stat', (await n.fs.stat('t/a.txt')).size === 12);
+  await n.fs.appendText('t/a.txt', '!');
+  report('fs.appendText', (await n.fs.readText('t/a.txt')) === 'привет!');
+  await n.fs.writeBytes('t/b.bin', new Uint8Array([1, 2, 3]));
+  report('fs.readBytes', same(Array.from(await n.fs.readBytes('t/b.bin')), [1, 2, 3]));
+  await n.fs.rename('t/b.bin', 't/c.bin');
+  await n.fs.copy('t/c.bin', 't/sub/d.bin');
+  const names = (await n.fs.list('t')).map((e) => e.name).sort();
+  report('fs.list', same(names, ['a.txt', 'c.bin', 'sub']), names.join(','));
+  await expectReject('fs error', n.fs.readText('t/none.txt'), 'none.txt');
+  await n.fs.remove('t', { recursive: true });
+  report('fs.remove', !(await n.fs.exists('t')));
+
+  await n.store.set('k', { a: [1, 'x'] });
+  report('store', same(await n.store.get('k'), { a: [1, 'x'] }));
+  await n.store.remove('k');
+  report('store default', (await n.store.get('k', 5)) === 5);
+
+  await n.window.setTitle('Title from the page');
+  report('window.setTitle', (await n.test.title()) === 'Title from the page');
+  report('window.isMaximized', (await n.window.isMaximized()) === false);
+
+  report('app-region parsed', CSS.supports('app-region', 'drag') && CSS.supports('-webkit-app-region', 'no-drag'));
+
+  localStorage.setItem('kept', 'yes');
+  yurba.send('ready');
+}
+run().catch((e) => report('run', false, e && e.stack || e));
+</script>
+</body>
+</html>

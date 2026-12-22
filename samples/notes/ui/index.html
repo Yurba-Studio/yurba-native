@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notes</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="titlebar">
+  <div class="brand"><span class="logo">✎</span> Notes</div>
+  <div class="spacer"></div>
+  <div class="caption">
+    <button id="min" title="Minimize">&#xE921;</button>
+    <button id="max" title="Maximize">&#xE922;</button>
+    <button id="close" class="close" title="Close">&#xE8BB;</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="tools">
+      <button id="new" class="primary">+ New</button>
+      <button id="import" title="Open a .md or .txt file">Import</button>
+    </div>
+    <input id="search" type="search" placeholder="Search">
+    <ul id="list"></ul>
+    <footer id="info"></footer>
+  </aside>
+
+  <section class="editor">
+    <div class="bar">
+      <span id="name">—</span>
+      <div class="spacer"></div>
+      <button id="export">Export…</button>
+      <button id="folder" title="Show the file in Explorer">Show in folder</button>
+      <button id="delete" class="danger">Delete</button>
+    </div>
+    <textarea id="text" spellcheck="false" placeholder="Start writing…"></textarea>
+    <div class="status"><span id="stats"></span><span id="saved"></span></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
