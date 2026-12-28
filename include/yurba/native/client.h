@@ -4,7 +4,8 @@
 // yurba-native-client library, and the engine lives in the DLL. Call load_engine() before the app is created; the rest
 // is used as in native.h. A program includes one of the two headers: both declare yurba::native::app.
 //
-// Everything runs on the thread that created the app, except reply and app::post, which work from any thread.
+// Everything runs on the thread that created the app, except reply, app::post and app::emit, which work from any
+// thread.
 // An exception that leaves a callback or a posted function ends run(), which throws it again.
 
 #include <yurba/native/types.h>

@@ -49,6 +49,7 @@ document.getElementById('file').addEventListener('change', async (e) => {
   yurba.send('chosen', f ? f.name + '=' + await f.text() : 'none');
 });
 yurba.on('menu:click', (d) => yurba.send('menu', d));
+yurba.on('from-thread', (d) => yurba.send('from-thread', d));
 yurba.on('app:accelerator', (d) => yurba.send('accel', d));
 yurba.on('check-input', () => yurba.send('field', document.getElementById('field').value));
 

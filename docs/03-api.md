@@ -1,7 +1,8 @@
 # API
 
 The C++ API is in `namespace yurba::native`. `json`, `reply` and `error` are aliases of YurbaEmbed's bridge types.
-Everything runs on the thread that created the app, except `reply` and `app::post`, which work from any thread.
+Everything runs on the thread that created the app, except `reply`, `app::post` and `app::emit`, which work from any
+thread.
 
 | Header | What it has |
 | --- | --- |
@@ -43,7 +44,7 @@ thread that will run it.
 | `previous_crash_report()` | The report of a run that crashed since the last start, once. |
 | `open(window_options)`, `find(id)`, `windows()` | Open a window, find one by id, all of them. |
 | `expose(name, fn)`, `unexpose(name)` | [Native functions](#native-functions); `"fs.*"` removes a whole module. |
-| `emit(type, data)` | An event to every page. |
+| `emit(type, data)` | An event to every page; from any thread. From another thread it is posted, so a `reply` given right after it may arrive first. |
 | `post(fn)` | Runs code on the app's thread, after the current handler or event; from any thread. |
 | `set_accelerators(list)`, `clear_accelerators()` | Application [hot keys](#menus-and-hot-keys): `[{key: "Ctrl+Shift+K", id}]`. |
 | `run()`, `quit(code)` | The message loop; `run()` returns the code of `quit()`, and 0 at once when `!primary()`. |
@@ -313,7 +314,7 @@ return yn_app_run(app);
 | `yn_app_primary` | 0 in a second copy of a single-instance app, which should exit. |
 | `yn_app_run`, `yn_app_quit` | The message loop. |
 | `yn_app_post` | Code on the app's thread. |
-| `yn_app_emit` | An event to every page. |
+| `yn_app_emit` | An event to every page; from any thread. |
 | `yn_app_data_dir`, `yn_app_crash_dir`, `yn_app_previous_crash_report`, `yn_app_args` | The folders, the report of a crashed run, the command line (a JSON array); valid until the app is destroyed. |
 | `yn_app_windows` | The ids of the open windows, those of pages included. |
 | `yn_app_set_accelerators` | Application hot keys: `[{"key", "id"}]`; NULL removes them. |
@@ -364,9 +365,9 @@ options use the same camelCase keys as `app.openWindow()` in pages: `title`, `ur
 `minHeight`, `x`, `y` (both or neither), `resizable`, `frame`, `controls`, `backdrop` (`none`, `mica`, `acrylic`,
 `transparent`), `theme` (`system`, `light`, `dark`), `show`, `maximized`, `alwaysOnTop`, `taskbar`.
 
-Strings are UTF-8. Everything runs on the app's thread except `yn_call_resolve`, `yn_call_reject` and `yn_app_post`,
-which may be called from any thread. A handler gets each call as a `yn_call*` that must be answered exactly once;
-answering frees it. `args_json` is the JSON array of the call's arguments, with binary data as
+Strings are UTF-8. Everything runs on the app's thread except `yn_call_resolve`, `yn_call_reject`, `yn_app_post` and
+`yn_app_emit`, which may be called from any thread. A handler gets each call as a `yn_call*` that must be answered
+exactly once; answering frees it. `args_json` is the JSON array of the call's arguments, with binary data as
 `{"$bytes": "<base64>"}`.
 
 ## The client library

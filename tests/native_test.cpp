@@ -463,6 +463,7 @@ int wmain(int argc, wchar_t** argv)
 		std::string page_drop;
 		std::string chosen;
 		std::string held;
+		std::string from_thread;
 		int results = 0;
 
 		w.on_message = [&](native::window&, const std::string& type, const native::json& d)
@@ -479,6 +480,10 @@ int wmain(int argc, wchar_t** argv)
 			else if(type == "clicked")
 			{
 				clicked = true;
+			}
+			else if(type == "from-thread")
+			{
+				from_thread = d.str();
 			}
 			else if(type == "held")
 			{
@@ -540,6 +545,12 @@ int wmain(int argc, wchar_t** argv)
 
 		bool ran = wait_for([&] { return ready; }, 20000);
 		check("page ran", ran, std::to_string(results) + " results");
+
+		std::thread([&] { app.emit("from-thread", "sent"); }).join();
+		const bool early = !from_thread.empty();
+		check("emit from another thread",
+		      !early && !app.internal()->posted.empty() && wait_for([&] { return from_thread == "sent"; }, 3000),
+		      early ? "the page ran on that thread" : from_thread);
 
 		float s = GetDpiForWindow(hwnd) / 96.0f;
 		auto S = [s](int css)

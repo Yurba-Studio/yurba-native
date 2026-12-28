@@ -809,6 +809,13 @@ namespace yurba
 
 		void app::emit(const std::string& type, const json& data)
 		{
+			// the pages' JavaScript runs on the app's thread only
+			if(GetCurrentThreadId() != m->thread_id)
+			{
+				post([this, type, data] { emit(type, data); });
+				return;
+			}
+
 			for(window* w : windows())
 				w->send(type, data);
 		}

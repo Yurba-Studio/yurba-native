@@ -12,6 +12,7 @@ dist\x64-release\native_client_test.exe
 - JSON and packing;
 - serving files and trusted origins;
 - every kind of handler: synchronous, answered from another thread, throwing, never answered;
+- `app::emit` from another thread;
 - binary data and Unicode;
 - `fs`, `store`, `window`;
 - `app-region` and window edges;

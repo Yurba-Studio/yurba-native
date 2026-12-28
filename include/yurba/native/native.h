@@ -153,8 +153,9 @@ namespace yurba
 				// "fs.*" removes a whole module
 				void unexpose(const std::string& name);
 
+				// from any thread
 				void emit(const std::string& type, const json& data = json());
-				// runs fn on the app's thread after the current handler or event
+				// runs fn on the app's thread after the current handler or event; from any thread
 				void post(std::function<void()> fn);
 
 				// [{key: "Ctrl+S", id}]; pages get "app:accelerator" with {id}
