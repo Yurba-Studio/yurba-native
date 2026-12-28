@@ -230,6 +230,8 @@ namespace yurba
 		// returns the chosen item's id or null
 		json popup_menu(app::impl* a, HWND owner, const json& items);
 		embed::print_options print_options_from(const json& j);
+		// http, https, mailto and tel URLs; others are ignored
+		void open_in_default_program(const std::string& url);
 		std::vector<std::string> choose_files_dialog(app::impl* a, HWND owner, const embed::file_request& r);
 		IDropTarget* create_drop_target(window::impl* w);
 		embed::drag_data drag_data_of(IDataObject* data);

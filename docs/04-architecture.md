@@ -20,6 +20,8 @@ the view, input, menus, UI Automation and drag and drop through `display::window
 | File | What |
 | --- | --- |
 | `include/yurba/native/native.h` | The C++ API |
+| `include/yurba/native/client.h` | The C++ API over `yurba-native.dll` (`yurba-native-client`) |
+| `include/yurba/native/types.h` | The options and the handler wrapper both C++ headers use |
 | `include/yurba/native/c.h` | The C API |
 | `include/yurba/native/native.d.ts` | TypeScript types for pages |
 | `src/native_impl.h` | What `app`, `window` and the modules share |
@@ -34,10 +36,11 @@ the view, input, menus, UI Automation and drag and drop through `display::window
 | `src/crash.*` | Crash reports |
 | `src/util.*` | Paths, UTF-8/UTF-16, accelerator parsing |
 | `src/c_api.cpp` | The C API |
+| `src/client.cpp` | `yurba-native-client`: loads the DLL and wraps the C API |
 | `cmake/YurbaNativeApp.cmake` | `yurba_native_add_app` and `yurba_native_add_webgl` |
 | `sdk/`, `tools/pack-sdk.ps1` | The SDK's config, sample project and readme, and the script that packs it |
 | `samples/notes/` | The "Notes" sample |
-| `tests/` | `native_test` and its page |
+| `tests/` | `native_test`, `native_client_test` and their pages |
 
 ## The window's output
 

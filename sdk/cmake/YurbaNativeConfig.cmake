@@ -2,7 +2,9 @@
 #   find_package(YurbaNative CONFIG REQUIRED PATHS <the SDK folder>)
 #   target_link_libraries(app PRIVATE yurba-native)        # C++: yurba/native/native.h
 #   yurba_native_add_app(app UI ui)                         # the ui folder packed into the exe, ANGLE next to it
+#   target_link_libraries(app PRIVATE yurba-native-client) # C++: yurba/native/client.h, the engine in yurba-native.dll
 #   target_link_libraries(tool PRIVATE yurba-native-c)      # C: yurba/native/c.h over yurba-native.dll
+#   yurba_native_copy_runtime(app)                          # yurba-native.dll and what goes with it next to the exe
 include_guard(GLOBAL)
 
 get_filename_component(_yn_root ${CMAKE_CURRENT_LIST_DIR}/.. ABSOLUTE)
@@ -28,6 +30,15 @@ set_target_properties(yurba-native PROPERTIES
     INTERFACE_LINK_DIRECTORIES ${_yn_root}/lib/x64
     INTERFACE_LINK_OPTIONS "/STACK:8388608;/ignore:4099")
 
+# yurba-embed-client.lib has the JSON code. The app's thread runs V8, which wants the 8 MB stack here too.
+add_library(yurba-native-client STATIC IMPORTED)
+set_target_properties(yurba-native-client PROPERTIES
+    IMPORTED_LOCATION ${_yn_root}/lib/x64/yurba-native-client.lib
+    INTERFACE_INCLUDE_DIRECTORIES ${_yn_root}/include
+    INTERFACE_COMPILE_FEATURES cxx_std_23
+    INTERFACE_LINK_LIBRARIES ${_yn_root}/lib/x64/yurba-embed-client.lib
+    INTERFACE_LINK_OPTIONS /STACK:8388608)
+
 add_library(yurba-native-c SHARED IMPORTED)
 set_target_properties(yurba-native-c PROPERTIES
     IMPORTED_LOCATION ${_yn_root}/bin/x64/yurba-native.dll
@@ -46,3 +57,14 @@ endif()
 file(GLOB YURBA_CRT_DLLS ${_yn_root}/bin/x64/vcruntime140*.dll ${_yn_root}/bin/x64/msvcp140*.dll)
 include(${CMAKE_CURRENT_LIST_DIR}/YurbaSnapshot.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/YurbaNativeApp.cmake)
+
+set(YurbaNative_RUNTIME_DIR ${_yn_root}/bin/x64 CACHE INTERNAL "yurba-native.dll and the DLLs that go with it")
+
+# yurba-native.dll and its snapshot, the DLL CRT, libEGL.dll and libGLESv2.dll next to the target's exe
+function(yurba_native_copy_runtime target)
+    file(GLOB _files ${YurbaNative_RUNTIME_DIR}/*.dll ${YurbaNative_RUNTIME_DIR}/*.snapshot.bin)
+    foreach(_file ${_files})
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_file} $<TARGET_FILE_DIR:${target}>)
+    endforeach()
+endfunction()

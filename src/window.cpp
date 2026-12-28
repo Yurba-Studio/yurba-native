@@ -48,6 +48,15 @@ namespace yurba
 			}
 		} // namespace
 
+		void open_in_default_program(const std::string& url)
+		{
+			std::string scheme = util::lower(url.substr(0, url.find(':')));
+			if(scheme == "http" || scheme == "https" || scheme == "mailto" || scheme == "tel")
+			{
+				ShellExecuteW(nullptr, L"open", util::widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+			}
+		}
+
 		HICON app_small_icon()
 		{
 			return display::app_icon(GetSystemMetrics(SM_CXSMICON));
@@ -366,6 +375,23 @@ namespace yurba
 				if(m == WM_MBUTTONDOWN || m == WM_MBUTTONUP) return embed::mouse_button::middle;
 				return embed::mouse_button::left;
 			};
+
+			if(!busy && msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST)
+			{
+				const auto held = [](int vk)
+				{
+					return GetKeyState(vk) < 0;
+				};
+
+				const WORD mk = GET_KEYSTATE_WPARAM(wp);
+				embed::input_state state;
+				state.ctrl = (mk & MK_CONTROL) != 0;
+				state.shift = (mk & MK_SHIFT) != 0;
+				state.alt = held(VK_MENU);
+				state.meta = held(VK_LWIN) || held(VK_RWIN);
+				state.buttons = (mk & MK_LBUTTON ? 1 : 0) | (mk & MK_RBUTTON ? 2 : 0) | (mk & MK_MBUTTON ? 4 : 0);
+				view->set_input_state(state);
+			}
 
 			switch(msg)
 			{
@@ -739,12 +765,7 @@ namespace yurba
 
 			if(self->on_navigate) return self->on_navigate(*self, url);
 
-			std::string scheme = util::lower(url.substr(0, url.find(':')));
-			if(scheme == "http" || scheme == "https" || scheme == "mailto" || scheme == "tel")
-			{
-				ShellExecuteW(nullptr, L"open", util::widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-			}
-
+			open_in_default_program(url);
 			return false;
 		}
 

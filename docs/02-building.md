@@ -6,9 +6,13 @@ YurbaNative is built with CMake and Ninja, on top of YurbaEmbed and YurbaDisplay
 | --- | --- | --- |
 | `yurba-native` | `yurba/native/native.h`, `yurba/native/c.h` | Static library: the C++ API and the C API; linking it brings the engine and the Windows libraries |
 | `yurba-native-dll` | `yurba/native/c.h` | `yurba-native.dll`, the C API for other languages (import library `yurba-native-dll.lib`); x64 only |
+| `yurba-native-client` | `yurba/native/client.h` | Static library: the C++ API over `yurba-native.dll`, loaded at run time ([the client library](03-api.md#the-client-library)); x64 only |
 | `yurba-pack` | | `yurba-pack.exe`, the packing tool ([Packing the UI](06-packing.md)) |
-| `yurba-native-notes` | | The "Notes" sample (`samples/notes`); x64 only |
-| `native_test` | | The tests (`tests/`); x64 only ([Testing](05-testing.md)) |
+| `yurba-native-notes`, `yurba-native-notes-client` | | The "Notes" sample (`samples/notes`) with the engine linked in, and the same source over `yurba-native.dll`; x64 only |
+| `native_test`, `native_client_test` | | The tests (`tests/`); x64 only ([Testing](05-testing.md)) |
+
+An application links `yurba-native` or `yurba-native-client`, never both: they define the same classes, and each brings
+the JSON code of YurbaEmbed.
 
 `include/yurba/native/native.d.ts` has the TypeScript types of `yurba.native` and `yurba.on` for the pages.
 
@@ -64,6 +68,23 @@ The config ([`find_package`](https://cmake.org/cmake/help/latest/command/find_pa
 `yurba_native_add_app` copies the CRT DLLs next to the exe. The public headers include YurbaEmbed's, which are C++23:
 build the application with `/std:c++23` and `/MD` as well.
 
+With the engine in the DLL only the link line changes:
+
+```cmake
+target_link_libraries(notes PRIVATE yurba-native-client)
+target_link_options(notes PRIVATE /STACK:8388608)
+yurba_native_add_app(notes UI ui)
+```
+
+The pages stay in the exe. Ship next to it, from `dist\<preset>`:
+
+- `yurba-native.dll`;
+- `yurba-native.snapshot.bin`, in the folder of the DLL: the first start is faster with it;
+- the CRT DLLs, and `libEGL.dll` and `libGLESv2.dll` for WebGL, which `yurba_native_add_app` copies.
+
+The application's own thread runs V8, so the exe keeps the 8 MB stack. `SNAPSHOT` of `yurba_native_add_app` is for
+applications with the engine linked in.
+
 ## The SDK
 
 `tools/pack-sdk.ps1 [-Preset x64-release]` packs an x64 preset's build into
@@ -72,16 +93,18 @@ it needs no engine sources:
 
 | Folder | What |
 | --- | --- |
-| `include` | `yurba/native/native.h`, `yurba/native/c.h`, `yurba/native/native.d.ts` and the YurbaEmbed headers `yurba/native/native.h` includes |
-| `lib\x64` | `yurba-native.lib`, every static library of the engine and `v8_monolith.lib`; `yurba-native-dll.lib` |
+| `include` | `yurba/native/native.h`, `yurba/native/client.h`, `yurba/native/types.h` (included by both), `yurba/native/c.h`, `yurba/native/native.d.ts` and the YurbaEmbed headers `yurba/native/native.h` includes |
+| `lib\x64` | `yurba-native.lib`, every static library of the engine and `v8_monolith.lib`; `yurba-native-client.lib` with `yurba-embed-client.lib` (its JSON); `yurba-native-dll.lib` |
 | `bin\x64` | `yurba-pack.exe`, `yurba-native.dll` with its `yurba-native.snapshot.bin`, the CRT DLLs (`vcruntime140*.dll`, `msvcp140*.dll`), `libEGL.dll` and `libGLESv2.dll` |
 | `cmake` | `YurbaNativeConfig.cmake` (from `sdk/cmake`), `YurbaNativeApp.cmake`, `YurbaNativeLibs.cmake`, and `YurbaSnapshot.cmake` with `WriteSnapshot.cmake` from YurbaHTML-JS |
-| `samples` | the Notes sample, with `sdk/samples/CMakeLists.txt` |
+| `samples` | the Notes sample, built both ways, with `sdk/samples/CMakeLists.txt` |
 
 The engine's libraries and their order are read from the link line of `yurba-native-notes` in `build.ninja` and
 written into `YurbaNativeLibs.cmake`, so a new library of the engine comes into the SDK by itself. The imported
 `yurba-native` target brings them, the Windows libraries, the folder V8 is linked from (by name), `/STACK:8388608` and
-`/ignore:4099` (the libraries ship without their `.pdb`). `yurba-native-c` is the imported `yurba-native.dll` for C.
+`/ignore:4099` (the libraries ship without their `.pdb`). `yurba-native-client` brings
+`yurba-embed-client.lib` and the stack option, `yurba-native-c` is the imported `yurba-native.dll` for C, and
+`yurba_native_copy_runtime(<target>)` copies the DLLs and the snapshot of `bin\x64` next to the exe of either.
 The SDK sets `YURBA_ANGLE_DIR` to `bin\x64` unless the project sets it, and `yurba_native_add_app` copies the CRT DLLs
 from `bin\x64` next to the exe. `sdk/README.md` is the SDK's own readme.
 

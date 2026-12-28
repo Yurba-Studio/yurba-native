@@ -1,5 +1,6 @@
 # Packs the YurbaNative SDK: yurba-native.lib with every static library of the engine (V8 included), yurba-pack,
-# yurba-native.dll, ANGLE, the headers, a CMake config and the Notes sample, into dist\sdk\YurbaNative-sdk-<version>.zip.
+# yurba-native.dll with yurba-native-client, ANGLE, the headers, a CMake config and the Notes sample, into
+# dist\sdk\YurbaNative-sdk-<version>.zip.
 # Build the preset first. The engine's libraries and their order come from the link line of the Notes sample.
 param([string]$Preset = 'x64-release', [string]$Version = '', [string]$Out = '')
 
@@ -46,6 +47,8 @@ foreach ($lib in (($line -replace '^\s+LINK_LIBRARIES = ', '') -split '\s+' | Wh
 }
 Put (Join-Path $build 'yurba-native.lib') 'lib\x64'
 Put (Join-Path $build 'yurba-native-dll.lib') 'lib\x64'
+Put (Join-Path $build 'yurba-native-client.lib') 'lib\x64'
+Put (Join-Path $embed "build\$Preset\yurba-embed-client.lib") 'lib\x64'
 
 # V8: jsb_v8.cpp asks for v8_monolith.lib by name; the folder is YURBA_V8_OUT of YurbaHTML-JS's build
 $cache = Get-Content -LiteralPath (Join-Path $workspace "YurbaHTML-JS\build\$Preset\CMakeCache.txt")
@@ -65,7 +68,7 @@ Put (Join-Path $dist 'yurba-native.snapshot.bin') 'bin\x64'
 Get-ChildItem $dist -Filter *.dll | Where-Object Name -match '^(vcruntime|msvcp)140' | ForEach-Object { Put $_.FullName 'bin\x64' }
 foreach ($dll in 'libEGL.dll', 'libGLESv2.dll') { Put (Join-Path $workspace "deps\angle\$dll") 'bin\x64' }
 
-foreach ($h in 'yurba/native/native.h', 'yurba/native/c.h', 'yurba/native/native.d.ts') { Put (Join-Path $root "include\$h") (Split-Path "include\$h") }
+foreach ($h in 'yurba/native/native.h', 'yurba/native/client.h', 'yurba/native/types.h', 'yurba/native/c.h', 'yurba/native/native.d.ts') { Put (Join-Path $root "include\$h") (Split-Path "include\$h") }
 foreach ($h in 'yurba/embed/embed.h', 'yurba/embed/bridge.h', 'yurba/embed/json.h') { Put (Join-Path $embed "include\$h") (Split-Path "include\$h") }
 
 Put (Join-Path $root 'sdk\cmake\YurbaNativeConfig.cmake') 'cmake'

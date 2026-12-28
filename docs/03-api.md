@@ -6,6 +6,8 @@ Everything runs on the thread that created the app, except `reply` and `app::pos
 | Header | What it has |
 | --- | --- |
 | `include/yurba/native/native.h` | C++: `app`, `app_options`, `window`, `window_options`, `context`, `json`, `reply`, `error` |
+| `include/yurba/native/client.h` | the same C++ interface over `yurba-native.dll` ([the client library](#the-client-library)) |
+| `include/yurba/native/types.h` | what both headers share: `app_options`, `window_options`, `json`, `error` |
 | `include/yurba/native/c.h` | [The C API](#c-api), for `yurba-native.dll` and bindings in other languages |
 | `include/yurba/native/native.d.ts` | TypeScript types of `yurba.native` and `yurba.on` for pages: copy it into the UI project |
 
@@ -274,20 +276,51 @@ return yn_app_run(app);
 | `yn_app_run`, `yn_app_quit` | The message loop. |
 | `yn_app_post` | Code on the app's thread. |
 | `yn_app_emit` | An event to every page. |
-| `yn_app_data_dir` | The data folder, valid until the app is destroyed. |
+| `yn_app_data_dir`, `yn_app_crash_dir`, `yn_app_previous_crash_report`, `yn_app_args` | The folders, the report of a crashed run, the command line (a JSON array); valid until the app is destroyed. |
+| `yn_app_windows` | The ids of the open windows, those of pages included. |
+| `yn_app_set_accelerators` | Application hot keys: `[{"key", "id"}]`; NULL removes them. |
+| `yn_on_second_instance` | Another copy of a single-instance app was started: `(args_json, cwd, user)`. |
 | `yn_expose` | A function for pages; a NULL handler removes it, `"fs.*"` removes a module. |
 | `yn_call_resolve`, `yn_call_reject` | Answer a call; `result_json` NULL: `undefined`. |
-| `yn_call_window` | The calling window's id. |
+| `yn_call_window`, `yn_call_page_url` | The calling window's id, the calling page or frame. |
 | `yn_window_open` | The window's id, 0 on failure. |
 | `yn_window_load`, `yn_window_send`, `yn_window_eval`, `yn_window_close`, `yn_window_hwnd` | A window by its id. |
+| `yn_window_reload`, `yn_window_url`, `yn_window_title`, `yn_window_set_title` | A returned string is valid until the next call of `yn_window_url` or `yn_window_title`. |
+| `yn_window_show`, `_hide`, `_visible`, `_focus`, `_minimize`, `_maximize`, `_restore`, `_maximized`, `_minimized`, `_set_fullscreen`, `_fullscreen`, `_set_always_on_top`, `_set_size`, `_center` | As the methods of [`window`](#window). |
+| `yn_window_set_menu` | The menu bar as JSON; NULL removes it. |
+| `yn_window_print`, `_print_dialog`, `_print_to_pdf`, `_print_page_count` | [Printing](#printing), with the options of pages as JSON. |
+| `yn_window_open_devtools`, `_close_devtools`, `_devtools_open` | The first returns the id of the developer tools' window. |
+| `yn_window_on_close`, `_on_closed`, `_on_message`, `_on_console`, `_on_navigate`, `_on_choose_files` | [Callbacks of one window](#callbacks-of-one-window). |
+| `yn_choose_files_answer` | The paths for a file input, as a JSON array. |
 | `yn_on_message` | `yurba.send(type, data)` from pages: `(window_id, type, data_json, user)`. |
 
 `yn_on_message` hooks the windows open at the time and those opened later with `yn_window_open`; a window a page opens
-with `app.openWindow()` doesn't reach it.
+with `app.openWindow()` doesn't reach it. `yn_window_on_message` works for any window, and replaces `yn_on_message` for
+the one it is set on.
+
+New functions do not change `YN_API_VERSION`: a program that loads the DLL itself checks that `GetProcAddress` finds
+the ones it calls.
+
+### Callbacks of one window
+
+Each is set with `yn_window_on_...(app, window_id, handler, user)`; a NULL handler removes it.
+
+| Callback | Handler | Answer |
+| --- | --- | --- |
+| `on_close` | `(window_id, user)` | 0 keeps the window the user is closing. |
+| `on_closed` | `(window_id, user)` | The last callback of the window, so `user` can be freed in it; `yn_app_destroy` calls it for the windows still open. |
+| `on_message` | `(window_id, type, data_json, user)` | |
+| `on_console` | `(window_id, level, text, user)` | |
+| `on_navigate` | `(window_id, url, user)` | 1: the window goes to the URL outside the app, 0: it stays, `YN_NAVIGATE_DEFAULT`: as without a handler. |
+| `on_choose_files` | `(window_id, request, request_json, user)` | 1: `yn_choose_files_answer(app, request, paths_json)` gives the paths, now or later; 0: the open dialog. |
+
+A C++ exception inside the engine ends the process with a [crash report](04-architecture.md#crash-reports) instead of
+leaving the DLL; callbacks must not throw either.
 
 Options are JSON strings. App options use the C++ field names (`name`, `id`, `single_instance`,
-`quit_on_last_window_closed`, `jit`, `network`, `builtins`, `ui_dir`, `dev`, `trusted_origins`; the camelCase forms
-`singleInstance`, `quitOnLastWindowClosed`, `uiDir`, `trustedOrigins` work too). Window options use the same camelCase
+`quit_on_last_window_closed`, `jit`, `network`, `builtins`, `ui_dir`, `dev`, `trusted_origins`, `devtools`, `toasts`,
+`aumid`, `crash_reports`, `crash_dir`; the camelCase forms `singleInstance`, `quitOnLastWindowClosed`, `uiDir`,
+`trustedOrigins`, `crashReports`, `crashDir` work too). Window options use the same camelCase
 keys as `app.openWindow()` in pages: `title`, `url`, `width`, `height`, `minWidth`, `minHeight`, `x`, `y` (both or
 neither), `resizable`, `frame`, `backdrop` (`none`, `mica`, `acrylic`, `transparent`), `theme` (`system`, `light`,
 `dark`), `show`, `maximized`, `alwaysOnTop`, `taskbar`.
@@ -296,5 +329,39 @@ Strings are UTF-8. Everything runs on the app's thread except `yn_call_resolve`,
 which may be called from any thread. A handler gets each call as a `yn_call*` that must be answered exactly once;
 answering frees it. `args_json` is the JSON array of the call's arguments, with binary data as
 `{"$bytes": "<base64>"}`.
+
+## The client library
+
+`yurba-native-client` (`yurba/native/client.h`) is the C API wrapped back into the C++ interface of
+`yurba/native/native.h`: `app`, `window`, `context`, `reply`, `json` and the rest, with the engine in `yurba-native.dll`.
+An application moves to it by changing the header and the library, and by loading the DLL before it creates the `app`:
+
+```cpp
+#include <yurba/native/client.h>
+namespace native = yurba::native;
+
+if(!native::load_engine(exe_dir + L"\\yurba-native.dll")) return 1;   // a full path
+native::app app({.name = "Notes"});
+// from here on it is the yurba/native/native.h code
+```
+
+`load_engine` refuses a DLL that is missing, of another architecture, of another `yn_api_version()`, or without a
+function the library calls; `engine_loaded()` tells whether one is loaded. Without an engine `app::ok()` is false. The
+pages are still found in the resources of the exe or in the `ui` folder next to it.
+
+What differs:
+
+- `print_options` and `file_request` are types of `yurba::native` with the fields of the `yurba::embed` ones. The names
+  `native::print_options` and `native::file_request` work with both headers.
+- An exception that leaves a callback or a function given to `post` can't pass through the DLL: it stops the loop, and
+  `run()` throws it again. Handlers given to `expose` reject the promise, as before.
+- A `json` crosses the DLL as text, so large results cost a second serialization.
+- `args()` is empty when the engine couldn't start.
+
+What the DLL does not give:
+
+- `yurba::embed`: `embed::view`, `embed::call`, `embed::bridge` and the other classes of YurbaEmbed, which
+  `yurba/native/native.h` includes. A program that draws views itself uses YurbaEmbed's own client library.
+- `app::internal()`, `window::internal()`: the engine's objects.
 
 Next: [Architecture](04-architecture.md).

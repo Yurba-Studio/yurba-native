@@ -355,6 +355,7 @@ int wmain(int argc, wchar_t** argv)
 		std::string navigated;
 		std::string page_drop;
 		std::string chosen;
+		std::string held;
 		int results = 0;
 
 		w.on_message = [&](native::window&, const std::string& type, const native::json& d)
@@ -371,6 +372,10 @@ int wmain(int argc, wchar_t** argv)
 			else if(type == "clicked")
 			{
 				clicked = true;
+			}
+			else if(type == "held")
+			{
+				held += d.str() + ";";
 			}
 			else if(type == "menu")
 			{
@@ -454,6 +459,13 @@ int wmain(int argc, wchar_t** argv)
 		SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(S(60), S(100)));
 		SendMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(S(60), S(100)));
 		check("click", wait_for([&] { return clicked; }, 3000));
+
+		// Alt and the Windows key are read from the keyboard, so they are not looked at here
+		w.eval("for(const t of ['mousedown', 'mouseup']) addEventListener(t, e => yurba.send('held', [+e.ctrlKey, +e.shiftKey, "
+		       "e.buttons].join(' ')))");
+		SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(S(300), S(300)));
+		SendMessageW(hwnd, WM_LBUTTONUP, MK_SHIFT, MAKELPARAM(S(300), S(300)));
+		check("keys and buttons of the mouse events", wait_for([&] { return held == "1 0 1;0 1 0;"; }, 3000), held);
 
 		SendMessageW(hwnd, WM_SETFOCUS, 0, 0);
 		SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(S(100), S(155)));

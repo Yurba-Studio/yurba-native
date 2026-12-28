@@ -37,8 +37,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 - **WebGL** through ANGLE's `libEGL.dll` and `libGLESv2.dll` next to the exe.
 - **C API**: `yurba/native/c.h` and `yurba-native.dll`, for bindings in other languages.
 
-A C++ application links the static library `yurba-native` (it brings the engine and the Windows libraries); other
-languages load `yurba-native.dll`. The SDK zip has both built, with `yurba-pack`, the CRT DLLs and a CMake config.
+A C++ application links the static library `yurba-native` (it brings the engine and the Windows libraries), or the
+small `yurba-native-client` with the same classes over `yurba-native.dll`; other languages load the DLL through its C
+API. The SDK zip has all of them built, with `yurba-pack`, the CRT DLLs and a CMake config.
 
 ## Build and test
 
@@ -46,4 +47,5 @@ languages load `yurba-native.dll`. The SDK zip has both built, with `yurba-pack`
 cmake --preset x64-release
 cmake --build --preset x64-release
 dist\x64-release\native_test.exe
+dist\x64-release\native_client_test.exe
 ```

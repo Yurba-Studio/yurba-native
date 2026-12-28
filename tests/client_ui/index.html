@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>client test</title>
+<style>
+html, body { margin: 0; height: 100%; background: #fff; }
+#file { position: absolute; left: 20px; top: 20px; width: 200px; height: 40px; }
+</style>
+</head>
+<body>
+<input type="file" id="file" accept=".exe">
+<script>
+'use strict';
+const n = yurba.native;
+const report = (name, ok, detail) => yurba.send('result', { name, ok: !!ok, detail: detail === undefined ? '' : String(detail) });
+const expectReject = async (name, p, part) => {
+  try { await p; report(name, false, 'resolved'); }
+  catch (e) { report(name, String(e.message).includes(part), e.message); }
+};
+
+document.getElementById('file').addEventListener('change', (e) => yurba.send('chosen', e.target.files.length ? e.target.files[0].name : ''));
+yurba.on('ping', (d) => yurba.send('pong', d));
+yurba.on('nothing', (d) => yurba.send('nothing', d == null));
+yurba.on('app:accelerator', (d) => yurba.send('accelerator', d));
+
+async function run() {
+  report('a value from a handler', (await n.test.add(2, 3)) === 5);
+  report('no result is undefined', (await n.test.nothing()) === undefined);
+  report('null stays null', (await n.test.null()) === null);
+  report('unicode', (await n.test.echo('привет 😀 "q"\\')) === 'привет 😀 "q"\\');
+  const bytes = await n.test.echo(new Uint8Array([0, 1, 255]));
+  report('bytes', bytes instanceof Uint8Array && bytes.length === 3 && bytes[2] === 255);
+  report('an answer from another thread', (await n.test.later(7)) === 14);
+  report('only the first answer counts', (await n.test.twice()) === 'first');
+  await expectReject('a thrown error rejects', n.test.fail(), 'on purpose');
+  await expectReject('an error after defer() rejects', n.test.deferAndFail(), 'after defer');
+  await expectReject('a dropped reply rejects', n.test.drop(), 'without an answer');
+  await expectReject('an unknown function', n.test.missing(), 'not a function');
+  await expectReject('unexpose', n.gone.function(), 'not a function');
+
+  report('a function that removes itself', (await n.test.once()) === 'done');
+  await expectReject('it is removed', n.test.once(), 'not a function');
+
+  const context = await n.test.context();
+  report('the calling window', context.id === await n.window.id(), context.id);
+  report('the calling page', context.url.startsWith('https://app.localhost/'), context.url);
+
+  n.test.keep().catch(() => {});
+  console.warn('from the console');
+  yurba.send('window', await n.app.openWindow({ url: 'second.html', show: false }));
+}
+run().catch((e) => report('run', false, e && e.stack || e)).then(() => yurba.send('finished'));
+</script>
+</body>
+</html>

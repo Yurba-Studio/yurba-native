@@ -4,6 +4,7 @@ Build the `x64-release` preset (see [Building](02-building.md)), then run:
 
 ```
 dist\x64-release\native_test.exe
+dist\x64-release\native_client_test.exe
 ```
 
 `native_test.exe` is in `dist\<preset>` of every x64 preset. It checks:
@@ -24,3 +25,9 @@ dist\x64-release\native_test.exe
 For the second instance and the crash it starts itself again (`--as-second`, `--as-crash`). Its window is hidden and
 doesn't take focus. Its data (`%APPDATA%\YurbaNativeTest`) is deleted at the end. It prints `PASS` or `FAIL` per check
 and `passed N of M`, and exits with 0 when all passed, 1 otherwise. The workspace's full check runs it.
+
+`native_client_test.exe` checks `yurba-native-client` over the `yurba-native.dll` in its own folder: refusing a missing
+DLL, every kind of handler, windows opened by the program and by a page, their callbacks, the menu bar, hot keys, a file
+input, the developer tools, a second instance (`--as-second`), exceptions from callbacks, and that destroying the app
+closes its windows once and frees the handlers. Its windows are hidden too, its data (`%APPDATA%\YurbaNativeClientTest`)
+is deleted at the end, and it reports the same way.

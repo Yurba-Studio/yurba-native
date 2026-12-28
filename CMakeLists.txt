@@ -73,12 +73,33 @@ if(YURBA_PLATFORM STREQUAL x64)
     yurba_standard(yurba-native-dll 23)
     yurba_add_snapshot(yurba-native-dll)
 
+    # The C++ interface over that DLL (yurba/native/client.h): a program links this instead of yurba-native and keeps
+    # the engine in the DLL. Never both. JSON comes from yurba-embed-client; nothing else of it is linked.
+    add_library(yurba-native-client STATIC src/client.cpp)
+    target_include_directories(yurba-native-client PUBLIC include)
+    # the header-only codecs of YurbaHTML, without linking the engine
+    target_include_directories(yurba-native-client PRIVATE $<TARGET_PROPERTY:yurba-html,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_definitions(yurba-native-client PRIVATE ${YN_DEFINES})
+    target_link_libraries(yurba-native-client PUBLIC yurba-embed-client)
+    yurba_standard(yurba-native-client 23)
+    # debug information inside the .lib (/Z7): the SDK ships the library without the build's .pdb
+    set_target_properties(yurba-native-client PROPERTIES MSVC_DEBUG_INFORMATION_FORMAT Embedded)
+
     add_executable(yurba-native-notes WIN32 samples/notes/main.cpp samples/notes/notes.rc)
     target_compile_definitions(yurba-native-notes PRIVATE ${YN_DEFINES})
     target_link_libraries(yurba-native-notes PRIVATE yurba-native)
     target_link_options(yurba-native-notes PRIVATE /STACK:8388608)
     yurba_standard(yurba-native-notes 23)
     yurba_native_add_app(yurba-native-notes UI samples/notes/ui SNAPSHOT)
+
+    # the same sample over the DLL, loaded from the folder of the exe
+    add_executable(yurba-native-notes-client WIN32 samples/notes/main.cpp samples/notes/notes.rc)
+    target_compile_definitions(yurba-native-notes-client PRIVATE ${YN_DEFINES} SAMPLE_CLIENT)
+    target_link_libraries(yurba-native-notes-client PRIVATE yurba-native-client)
+    target_link_options(yurba-native-notes-client PRIVATE /STACK:8388608)
+    add_dependencies(yurba-native-notes-client yurba-native-dll)
+    yurba_standard(yurba-native-notes-client 23)
+    yurba_native_add_app(yurba-native-notes-client UI samples/notes/ui)
 
     add_executable(native_test tests/native_test.cpp)
     target_include_directories(native_test PRIVATE src)
@@ -87,10 +108,19 @@ if(YURBA_PLATFORM STREQUAL x64)
     target_link_options(native_test PRIVATE /STACK:8388608)
     yurba_standard(native_test 23)
     yurba_native_add_app(native_test UI tests/ui)
+
+    # it loads the DLL from its own folder, so both land in dist\<preset>
+    add_executable(native_client_test tests/native_client_test.cpp)
+    target_compile_definitions(native_client_test PRIVATE ${YN_DEFINES})
+    target_link_libraries(native_client_test PRIVATE yurba-native-client shell32)
+    target_link_options(native_client_test PRIVATE /STACK:8388608)
+    add_dependencies(native_client_test yurba-native-dll)
+    yurba_standard(native_client_test 23)
+    yurba_native_add_app(native_client_test UI tests/client_ui NO_WEBGL)
 endif()
 
 set(_yn_export yurba-native yurba-pack)
 if(TARGET yurba-native-dll)
-    list(APPEND _yn_export yurba-native-dll)
+    list(APPEND _yn_export yurba-native-dll yurba-native-client)
 endif()
 yurba_export(${_yn_export})

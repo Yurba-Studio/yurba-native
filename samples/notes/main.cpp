@@ -1,8 +1,24 @@
 // development: yurba-native-notes.exe --dev --ui <YurbaNative>\samples\notes\ui
+// SAMPLE_CLIENT: the engine comes from yurba-native.dll next to the exe
+#ifdef SAMPLE_CLIENT
+#include <yurba/native/client.h>
+#else
 #include <yurba/native/native.h>
+#endif
 #include <windows.h>
 
 namespace native = yurba::native;
+
+#ifdef SAMPLE_CLIENT
+static std::wstring dll_beside_exe()
+{
+	wchar_t path[MAX_PATH] = {};
+	GetModuleFileNameW(nullptr, path, MAX_PATH);
+
+	const std::wstring exe = path;
+	return exe.substr(0, exe.rfind(L'\\') + 1) + L"yurba-native.dll";
+}
+#endif
 
 static native::json stats(const std::string& text)
 {
@@ -26,6 +42,14 @@ static native::json stats(const std::string& text)
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
+#ifdef SAMPLE_CLIENT
+	if(!native::load_engine(dll_beside_exe()))
+	{
+		MessageBoxW(nullptr, L"yurba-native.dll is missing or of another version.", L"YurbaNative Notes", MB_ICONERROR);
+		return 1;
+	}
+#endif
+
 	native::app app({.name = "YurbaNative Notes", .id = "YurbaNativeNotes", .single_instance = true});
 	if(!app.primary()) return 0;
 
