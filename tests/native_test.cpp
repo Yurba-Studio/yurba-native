@@ -264,6 +264,36 @@ static int crash_main(const std::wstring& dir)
 	return 0;
 }
 
+// what a page gets on Windows N, which has no Media Foundation
+static int no_media_main()
+{
+	_putenv_s("YURBA_HTML_NO_MEDIA_FOUNDATION", "1");
+
+	native::app_options o;
+	o.name = "NoMediaTest";
+	o.id = "YurbaNativeTest";
+	o.network = false;
+	o.toasts = false;
+
+	native::app app(o);
+	if(!app.ok()) return 2;
+
+	app.expose("test.result",
+	           [](const native::json& a)
+	           {
+				   printf("%s %s\n", a[1].boolean() ? "ok" : "FAIL", a[0].str().c_str());
+				   if(!a[1].boolean()) g_fail++;
+			   });
+	app.expose("test.done", [&app] { app.quit(g_fail ? 1 : 0); });
+
+	native::window_options wo;
+	wo.url = "no-media.html";
+	wo.show = false;
+	app.open(wo);
+
+	return app.run();
+}
+
 static std::vector<std::wstring> list_files(const std::wstring& dir)
 {
 	std::vector<std::wstring> out;
@@ -280,11 +310,28 @@ static std::vector<std::wstring> list_files(const std::wstring& dir)
 	return out;
 }
 
+// whether this program's delay import table has the DLL
+static bool delay_loads(const char* dll)
+{
+	const auto base = (const BYTE*) GetModuleHandleW(nullptr);
+	const auto dos = (const IMAGE_DOS_HEADER*) base;
+	const auto nt = (const IMAGE_NT_HEADERS*) (base + dos->e_lfanew);
+	const IMAGE_DATA_DIRECTORY& at = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT];
+	if(!at.VirtualAddress) return false;
+
+	for(auto d = (const IMAGE_DELAYLOAD_DESCRIPTOR*) (base + at.VirtualAddress); d->DllNameRVA; d++)
+	{
+		if(_stricmp((const char*) base + d->DllNameRVA, dll) == 0) return true;
+	}
+	return false;
+}
+
 int wmain(int argc, wchar_t** argv)
 {
 	SetConsoleOutputCP(CP_UTF8);
 	if(argc > 1 && std::wstring(argv[1]) == L"--as-second") return second_instance_main();
 	if(argc > 2 && std::wstring(argv[1]) == L"--as-crash") return crash_main(argv[2]);
+	if(argc > 1 && std::wstring(argv[1]) == L"--as-no-media") return no_media_main();
 
 	json_tests();
 	pack_tests();
@@ -581,6 +628,51 @@ int wmain(int argc, wchar_t** argv)
 			wait_for([&] { return !second_args.empty(); }, 3000);
 			check("second instance", started && code == 0 && second_args.size() == 2 && second_args[1] == "hello",
 			      "exit " + std::to_string(code));
+		}
+
+		{
+			// its lines go to this program's output
+			STARTUPINFOW si{sizeof(si)};
+			PROCESS_INFORMATION pi{};
+
+			std::wstring cmd = L"\"" + native::util::exe_path() + L"\" --as-no-media";
+			bool started = CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi) != FALSE;
+			DWORD code = 99;
+
+			if(started)
+			{
+				if(WaitForSingleObject(pi.hProcess, 30000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 98);
+				GetExitCodeProcess(pi.hProcess, &code);
+				CloseHandle(pi.hProcess);
+				CloseHandle(pi.hThread);
+			}
+
+			check("pages without Media Foundation", started && code == 0, "exit " + std::to_string(code));
+			check("Media Foundation is loaded on demand", delay_loads("mfplat.dll") && delay_loads("mfreadwrite.dll"));
+		}
+
+		{
+			// Only counted, not pumped: a WM_PAINT that stays in the queue would hang the loops of this test.
+			HDC dc = CreateCompatibleDC(nullptr);
+			PrintWindow(hwnd, dc, PW_RENDERFULLCONTENT);
+			DeleteDC(dc);
+
+			int paints = 0;
+			MSG msg;
+			while(paints < 50 && PeekMessageW(&msg, hwnd, WM_PAINT, WM_PAINT, PM_REMOVE))
+			{
+				DispatchMessageW(&msg);
+				paints++;
+			}
+
+			check("PrintWindow on a hidden window ends", !IsWindowVisible(hwnd) && paints < 50, std::to_string(paints) + " WM_PAINT");
+
+			if(paints == 50)
+			{
+				PAINTSTRUCT ps;
+				BeginPaint(hwnd, &ps);
+				EndPaint(hwnd, &ps);
+			}
 		}
 
 		{

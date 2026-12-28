@@ -20,7 +20,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/YurbaNativeLibs.cmake)
 list(TRANSFORM _yn_engine_libs PREPEND ${_yn_root}/lib/x64/)
 
 # static C++ libraries built with /MD: the program uses the DLL CRT too. V8 (v8_monolith.lib) is linked by name
-# from lib\x64; the libraries carry no .pdb, hence /ignore:4099. V8 wants an 8 MB main-thread stack.
+# from lib\x64; the libraries carry no .pdb, hence /ignore:4099. V8 wants an 8 MB main-thread stack. Media Foundation is
+# loaded on demand, since Windows N has none; /ignore:4199: a program may not use all of it.
+set(_yn_media_dlls mf.dll mfplat.dll mfreadwrite.dll avrt.dll)
+list(TRANSFORM _yn_media_dlls PREPEND /DELAYLOAD:)
 add_library(yurba-native STATIC IMPORTED)
 set_target_properties(yurba-native PROPERTIES
     IMPORTED_LOCATION ${_yn_root}/lib/x64/yurba-native.lib
@@ -28,7 +31,7 @@ set_target_properties(yurba-native PROPERTIES
     INTERFACE_COMPILE_FEATURES cxx_std_23
     INTERFACE_LINK_LIBRARIES "${_yn_engine_libs};${_yn_system_libs}"
     INTERFACE_LINK_DIRECTORIES ${_yn_root}/lib/x64
-    INTERFACE_LINK_OPTIONS "/STACK:8388608;/ignore:4099")
+    INTERFACE_LINK_OPTIONS "/STACK:8388608;/ignore:4099;/ignore:4199;${_yn_media_dlls}")
 
 # yurba-embed-client.lib has the JSON code. The app's thread runs V8, which wants the 8 MB stack here too.
 add_library(yurba-native-client STATIC IMPORTED)

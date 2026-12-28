@@ -65,6 +65,9 @@ async function run() {
   report('unicode', (await n.test.echo('привет 😀 "q"\\')) === 'привет 😀 "q"\\');
   report('void is undefined', (await n.test.nothing()) === undefined);
 
+  report('data: without a network', (await (await fetch('data:text/plain,a%20b')).text()) === 'a b');
+  report('http: without a network', await fetch('https://example.com/').then(() => false, () => true));
+
   const info = await n.app.info();
   report('app.info', info.name === 'YurbaNative test' && info.paths.data.length > 3 && Array.isArray(info.args), JSON.stringify(info.args));
 

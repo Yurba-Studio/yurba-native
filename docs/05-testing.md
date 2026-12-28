@@ -18,12 +18,13 @@ dist\x64-release\native_client_test.exe
 - clicks and typing through window messages;
 - navigating to a foreign site, a second instance, a crash report, idling without load (usually 0-15 ms of CPU in
   1.5 s; the check fails at 150 ms);
+- `PrintWindow` on the hidden window, and media in a page when Windows has no Media Foundation;
 - closing a window from the page and saving `localStorage` to disk;
 - menus, accelerators, printing, developer tools, file choosers and drag and drop, Windows notifications, and UI
   Automation with a real `IUIAutomation` client on another thread (including the Text pattern and notifications).
 
-For the second instance and the crash it starts itself again (`--as-second`, `--as-crash`). Its window is hidden and
-doesn't take focus. Its data (`%APPDATA%\YurbaNativeTest`) is deleted at the end. It prints `PASS` or `FAIL` per check
+For the second instance, the crash and the media check it starts itself again (`--as-second`, `--as-crash`,
+`--as-no-media`). Its window is hidden and doesn't take focus. Its data (`%APPDATA%\YurbaNativeTest`) is deleted at the end. It prints `PASS` or `FAIL` per check
 and `passed N of M`, and exits with 0 when all passed, 1 otherwise. The workspace's full check runs it.
 
 `native_client_test.exe` checks `yurba-native-client` over the `yurba-native.dll` in its own folder: refusing a missing

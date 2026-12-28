@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>no media</title>
+<script>
+'use strict';
+const test = yurba.native.test;
+const wav = 'UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==';
+
+const failure = async (run) => {
+  try {
+    await run();
+    return 'no error';
+  } catch (e) {
+    return e.name;
+  }
+};
+
+async function run() {
+  const audio = document.createElement('audio');
+  await test.result('canPlayType', audio.canPlayType('audio/mpeg') === '' && audio.canPlayType('video/mp4') === '');
+  await test.result('MediaSource', !MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"'));
+  await test.result('MediaRecorder', !MediaRecorder.isTypeSupported('video/mp4'));
+
+  audio.muted = true;
+  audio.src = 'data:audio/wav;base64,' + wav;
+  const play = await failure(() => audio.play());
+  await test.result('play() is rejected: ' + play, play === 'NotSupportedError');
+
+  const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)).buffer;
+  const decode = await failure(() => new OfflineAudioContext(1, 1, 8000).decodeAudioData(bytes));
+  await test.result('decodeAudioData() is rejected: ' + decode, decode === 'EncodingError');
+
+  const codec = await VideoDecoder.isConfigSupported({ codec: 'avc1.42E01E', codedWidth: 64, codedHeight: 64 });
+  await test.result('VideoDecoder', !codec.supported);
+
+  // opens the output device, if there is one
+  const context = new AudioContext();
+  context.resume();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await context.close();
+  await test.result('AudioContext', context.state === 'closed');
+}
+
+run().catch((e) => test.result('the page: ' + e.message, false)).then(() => test.done());
+</script>
