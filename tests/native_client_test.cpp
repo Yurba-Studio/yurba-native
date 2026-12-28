@@ -229,6 +229,28 @@ namespace
 				   app.emit("nothing");
 			   });
 
+		on_app(app,
+		       [&]
+		       {
+				   native::window_options o;
+				   o.url = "about:blank";
+				   o.frame = false;
+				   o.show = false;
+				   native::window& bare = app.open(o);
+
+				   const auto on_close_button = [&]
+				   {
+					   RECT r;
+					   GetWindowRect((HWND) bare.hwnd(), &r);
+					   return SendMessageW((HWND) bare.hwnd(), WM_NCHITTEST, 0, MAKELPARAM(r.right - 20, r.top + 15)) == HTCLOSE;
+				   };
+
+				   check("controls of a frameless window", on_close_button());
+				   bare.set_controls(false);
+				   check("set_controls", !on_close_button());
+				   bare.close();
+			   });
+
 		check("send reaches the page", wait_for(app, [&] { return s.messages["pong"]["n"].number() == 7; }));
 		check("emit reaches the page", wait_for(app, [&] { return s.messages["nothing"].boolean(); }));
 		check("on_console", wait_for(app, [&] { return s.warned; }));

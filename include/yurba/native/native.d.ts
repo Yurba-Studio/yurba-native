@@ -36,6 +36,15 @@ declare global {
   // "-" is a separator
   type MenuEntry = MenuItem | string;
 
+  // colors: #RGB, #RRGGBB or #RRGGBBAA
+  interface WindowControls {
+    visible?: boolean;
+    // CSS pixels; 0: a Windows title bar's
+    height?: number;
+    color?: string;
+    symbolColor?: string;
+  }
+
   interface WindowOptions {
     title?: string;
     url?: string;
@@ -47,6 +56,8 @@ declare global {
     y?: number;
     resizable?: boolean;
     frame?: boolean;
+    // the minimize, maximize and close buttons of a frame: false window
+    controls?: boolean | WindowControls;
     backdrop?: 'none' | 'mica' | 'acrylic' | 'transparent';
     theme?: 'system' | 'light' | 'dark';
     show?: boolean;
@@ -95,6 +106,8 @@ declare global {
       setAlwaysOnTop(on?: boolean): Promise<void>;
       // CSS pixels
       setSize(width: number, height: number): Promise<void>;
+      // what the object leaves out stays as it is
+      setControls(controls: boolean | WindowControls): Promise<void>;
       center(): Promise<void>;
       setTitle(title: string): Promise<void>;
       show(): Promise<void>;

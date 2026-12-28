@@ -71,6 +71,7 @@ namespace yurba
 					dll_function<decltype(yn_window_fullscreen)> window_fullscreen;
 					dll_function<decltype(yn_window_set_always_on_top)> window_set_always_on_top;
 					dll_function<decltype(yn_window_set_size)> window_set_size;
+					dll_function<decltype(yn_window_set_controls)> window_set_controls;
 					dll_function<decltype(yn_window_center)> window_center;
 					dll_function<decltype(yn_window_set_menu)> window_set_menu;
 					dll_function<decltype(yn_window_print)> window_print;
@@ -134,6 +135,7 @@ namespace yurba
 					{"jit", o.jit},
 					{"network", o.network},
 					{"builtins", o.builtins},
+					{"window_controls", o.window_controls},
 					{"ui_dir", narrow(o.ui_dir)},
 					{"dev", o.dev},
 					{"devtools", o.devtools},
@@ -143,6 +145,11 @@ namespace yurba
 					{"crash_reports", o.crash_reports},
 					{"crash_dir", narrow(o.crash_dir)},
 				});
+			}
+
+			json options_json(const window_controls& c)
+			{
+				return json::object({{"visible", c.visible}, {"height", c.height}, {"color", c.color}, {"symbolColor", c.symbol_color}});
 			}
 
 			json options_json(const window_options& o)
@@ -164,6 +171,7 @@ namespace yurba
 					{"y", o.y},
 					{"resizable", o.resizable},
 					{"frame", o.frame},
+					{"controls", options_json(o.controls)},
 					{"backdrop", background},
 					{"theme", title_theme},
 					{"show", o.show},
@@ -244,6 +252,7 @@ namespace yurba
 			YN_BIND(window_fullscreen)
 			YN_BIND(window_set_always_on_top)
 			YN_BIND(window_set_size)
+			YN_BIND(window_set_controls)
 			YN_BIND(window_center)
 			YN_BIND(window_set_menu)
 			YN_BIND(window_print)
@@ -671,6 +680,11 @@ namespace yurba
 		void window::set_size(int width, int height)
 		{
 			g.window_set_size(m->handle(), m->id, width, height);
+		}
+
+		void window::set_controls(const window_controls& c)
+		{
+			g.window_set_controls(m->handle(), m->id, options_json(c).dump().c_str());
 		}
 
 		void window::center()

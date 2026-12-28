@@ -43,6 +43,12 @@ namespace yurba
 						return w && w->internal()->view ? w->internal()->view.get() : nullptr;
 					}
 
+					const caption_buttons* controls() const
+					{
+						window* w = gone ? nullptr : a->find(window_id);
+						return w ? &w->internal()->controls : nullptr;
+					}
+
 					// at most ten rebuilds a second unless forced
 					bool refresh(bool force = false)
 					{

@@ -203,7 +203,7 @@ namespace yurba
 				ap.expose("app.openWindow",
 				          [a](const json& args)
 				          {
-							  window& w = a->self->open(window_options_from(args[0], window_options()));
+							  window& w = a->self->open(window_options_from(args[0], a->window_defaults()));
 							  return w.id();
 						  });
 				ap.expose("app.emit",
@@ -312,6 +312,17 @@ namespace yurba
 								   throw error("window.setSize(width, height): numbers in CSS pixels");
 
 							   w.set_size(args[0].integer(), args[1].integer());
+							   return json();
+						   });
+				win_action("setControls",
+				           [](window& w, const json& args)
+				           {
+							   if(!args[0].is_bool() && !args[0].is_object())
+								   throw error("window.setControls(controls): a boolean or an object");
+
+							   window_controls c = w.internal()->opt.controls;
+							   controls_from(args[0], c);
+							   w.set_controls(c);
 							   return json();
 						   });
 				ap.expose("window.setTitle", [](const json& args, context& ctx) { ctx.win.set_title(args[0].str()); });
@@ -777,47 +788,47 @@ namespace yurba
 
 			void register_notifications(app& ap, app::impl* a)
 			{
-				ap.expose(
-					"notification.show",
-					[a](const json& args)
-					{
-						const json& o = args[0].is_string() ? json::object({{"body", args[0]}}) : args[0];
+				ap.expose("notification.show",
+				          [a](const json& args)
+				          {
+							  const json& o = args[0].is_string() ? json::object({{"body", args[0]}}) : args[0];
 
-						if(toast::available())
-						{
-							toast::options t;
-							t.title = o["title"].str(a->opt.name);
-							t.body = o["body"].str();
-							t.silent = o["silent"].boolean();
-							t.tag = o["tag"].str();
+							  if(toast::available())
+							  {
+								  toast::options t;
+								  t.title = o["title"].str(a->opt.name);
+								  t.body = o["body"].str();
+								  t.silent = o["silent"].boolean();
+								  t.tag = o["tag"].str();
 
-							for(const auto& b : o["actions"].items())
-							{
-								if(b.is_string())
-									t.buttons.push_back({b.str(), b.str()});
-								else
-									t.buttons.push_back({(b.contains("id") ? b["id"] : b["label"]).str(), b["label"].str()});
-							}
+								  for(const auto& b : o["actions"].items())
+								  {
+									  if(b.is_string())
+										  t.buttons.push_back({b.str(), b.str()});
+									  else
+										  t.buttons.push_back({(b.contains("id") ? b["id"] : b["label"]).str(), b["label"].str()});
+								  }
 
-							// called on a thread of Windows
-							bool shown = toast::show(
-								t, [link = a->link](const std::string& id) { link->emit("notification:click", json::object({{"action", id}})); },
-								[link = a->link](const std::string& reason)
-								{ link->emit("notification:close", json::object({{"reason", reason}})); });
+								  // called on a thread of Windows
+								  bool shown = toast::show(
+									  t, [link = a->link](const std::string& id)
+									  { link->emit("notification:click", json::object({{"action", id}})); },
+									  [link = a->link](const std::string& reason)
+									  { link->emit("notification:close", json::object({{"reason", reason}})); });
 
-							if(shown) return;
-						}
+								  if(shown) return;
+							  }
 
-						if(!tray_add(a)) throw error("can't show the notification");
+							  if(!tray_add(a)) throw error("can't show the notification");
 
-						a->tray.uFlags = NIF_INFO;
-						wcsncpy_s(a->tray.szInfoTitle, util::widen(o["title"].str(a->opt.name)).c_str(), _TRUNCATE);
-						wcsncpy_s(a->tray.szInfo, util::widen(o["body"].str()).c_str(), _TRUNCATE);
-						a->tray.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
-						a->tray.hBalloonIcon = nullptr;
+							  a->tray.uFlags = NIF_INFO;
+							  wcsncpy_s(a->tray.szInfoTitle, util::widen(o["title"].str(a->opt.name)).c_str(), _TRUNCATE);
+							  wcsncpy_s(a->tray.szInfo, util::widen(o["body"].str()).c_str(), _TRUNCATE);
+							  a->tray.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+							  a->tray.hBalloonIcon = nullptr;
 
-						Shell_NotifyIconW(NIM_MODIFY, &a->tray);
-					});
+							  Shell_NotifyIconW(NIM_MODIFY, &a->tray);
+						  });
 			}
 		} // namespace
 

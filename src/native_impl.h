@@ -1,6 +1,7 @@
 #pragma once
 
 #include <yurba/native/native.h>
+#include "controls.h"
 #include "pack.h"
 #include "util.h"
 #include <yurba/embed/embed.h>
@@ -76,6 +77,9 @@ namespace yurba
 				int buttons = 0;
 				std::string page_title;
 				std::string fixed_title; // empty: the page's title
+				caption_buttons controls;
+				bool controls_tracking = false; // WM_NCMOUSELEAVE is on its way
+				RECT titlebar{};                // what the page has of set_titlebar_area
 				// last: destroyed first, while the rest is still there for its WM_DESTROY
 				std::unique_ptr<display::window> win;
 
@@ -87,6 +91,13 @@ namespace yurba
 				// returns the ms the page may sleep
 				int tick(bool& did_present);
 				void present_now();
+				display::present_result present_with_controls();
+				void repaint();
+				// after what the buttons depend on changed
+				void update_controls();
+				void set_control_state(caption_button hover, caption_button pressed);
+				bool controls_message(UINT msg, WPARAM wp);
+				void press_control(caption_button b);
 				void show_first();
 				void set_state_event();
 				void load_url(const std::string& url);
@@ -211,6 +222,7 @@ namespace yurba
 				void reap();
 				bool serve(const std::string& url, std::string& data, std::string& mime) const;
 				bool trusted(const std::string& page_url) const;
+				window_options window_defaults() const;
 				window* window_of(const embed::view* v) const;
 				window* find(int id) const;
 				void second_instance(const std::string& payload);

@@ -711,6 +711,161 @@ namespace yurba
 					}
 			};
 
+			// a button of the window's own (caption_buttons), after the document among the root's children
+			class control_provider : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider
+			{
+				public:
+					control_provider(window_state* s, caption_button b) : m_s(s), m_b(b) {}
+
+					ULONG STDMETHODCALLTYPE AddRef() override { return ++m_refs; }
+
+					ULONG STDMETHODCALLTYPE Release() override
+					{
+						ULONG r = --m_refs;
+						if(!r) delete this;
+						return r;
+					}
+
+					HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override
+					{
+						if(!out) return E_INVALIDARG;
+						*out = nullptr;
+
+						if(riid == __uuidof(IUnknown) || riid == __uuidof(IRawElementProviderSimple))
+							*out = static_cast<IRawElementProviderSimple*>(this);
+						else if(riid == __uuidof(IRawElementProviderFragment))
+							*out = static_cast<IRawElementProviderFragment*>(this);
+						else if(riid == __uuidof(IInvokeProvider))
+							*out = static_cast<IInvokeProvider*>(this);
+						else
+							return E_NOINTERFACE;
+
+						AddRef();
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* out) override
+					{
+						*out = ProviderOptions(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID id, IUnknown** out) override
+					{
+						*out = nullptr;
+						if(id != UIA_InvokePatternId) return S_OK;
+
+						AddRef();
+						*out = static_cast<IInvokeProvider*>(this);
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID id, VARIANT* v) override
+					{
+						VariantInit(v);
+
+						const caption_buttons* all = m_s->controls();
+						if(!all) return UIA_E_ELEMENTNOTAVAILABLE;
+
+						switch(id)
+						{
+						case UIA_ControlTypePropertyId:
+							v->vt = VT_I4;
+							v->lVal = UIA_ButtonControlTypeId;
+							break;
+						case UIA_NamePropertyId:
+							v->vt = VT_BSTR;
+							v->bstrVal = SysAllocString(all->name(m_b).c_str());
+							break;
+						case UIA_AutomationIdPropertyId:
+							// those of a Windows title bar
+							v->vt = VT_BSTR;
+							v->bstrVal = SysAllocString(m_b == caption_button::minimize   ? L"Minimize"
+							                            : m_b == caption_button::maximize ? L"Maximize"
+							                                                              : L"Close");
+							break;
+						case UIA_IsControlElementPropertyId:
+						case UIA_IsContentElementPropertyId:
+						case UIA_IsEnabledPropertyId:
+							v->vt = VT_BOOL;
+							v->boolVal = VARIANT_TRUE;
+							break;
+						case UIA_IsKeyboardFocusablePropertyId:
+							v->vt = VT_BOOL;
+							v->boolVal = VARIANT_FALSE;
+							break;
+						}
+
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(IRawElementProviderSimple** out) override
+					{
+						*out = nullptr;
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection dir, IRawElementProviderFragment** out) override;
+
+					HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** out) override
+					{
+						// node ids are positive
+						const int id[] = {UiaAppendRuntimeId, -(int) m_b};
+
+						*out = SafeArrayCreateVector(VT_I4, 0, 2);
+						if(!*out) return E_OUTOFMEMORY;
+
+						for(LONG i = 0; i < 2; i++)
+							SafeArrayPutElement(*out, &i, (void*) &id[i]);
+
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* out) override
+					{
+						*out = UiaRect{};
+
+						const caption_buttons* all = m_s->controls();
+						if(!all) return UIA_E_ELEMENTNOTAVAILABLE;
+
+						const RECT b = all->bounds(m_b);
+						const RECT r = m_s->to_screen(b.left, b.top, b.right - b.left, b.bottom - b.top);
+						*out = {(double) r.left, (double) r.top, (double) (r.right - r.left), (double) (r.bottom - r.top)};
+
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** out) override
+					{
+						*out = nullptr;
+						return S_OK;
+					}
+
+					HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+
+					HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot** out) override;
+
+					HRESULT STDMETHODCALLTYPE Invoke() override
+					{
+						const caption_buttons* all = m_s->controls();
+						if(!all || !std::ranges::contains(all->present(), m_b)) return UIA_E_ELEMENTNOTAVAILABLE;
+
+						// not inside the client's call: a close handler may ask something
+						m_s->a->self->post(
+							[a = m_s->a, id = m_s->window_id, b = m_b]
+							{
+								if(window* w = a->find(id)) w->internal()->press_control(b);
+							});
+
+						return S_OK;
+					}
+
+				private:
+					window_state* m_s;
+					caption_button m_b;
+					std::atomic<ULONG> m_refs{1};
+			};
+
 			class root_provider : public IRawElementProviderSimple,
 								  public IRawElementProviderFragment,
 								  public IRawElementProviderFragmentRoot
@@ -784,6 +939,15 @@ namespace yurba
 
 						if(m_s->gone) return UIA_E_ELEMENTNOTAVAILABLE;
 
+						if(dir == NavigateDirection_LastChild)
+						{
+							if(const caption_buttons* all = m_s->controls(); all && all->shown)
+							{
+								*out = new control_provider(m_s, all->present().back());
+								return S_OK;
+							}
+						}
+
 						if(dir == NavigateDirection_FirstChild || dir == NavigateDirection_LastChild)
 						{
 							if(!m_s->refresh() || m_s->tree.empty()) return S_OK;
@@ -830,6 +994,12 @@ namespace yurba
 						POINT p = {(LONG) std::floor(x), (LONG) std::floor(y)};
 						ScreenToClient(m_s->hwnd, &p);
 
+						if(const caption_button b = m_s->controls()->at(p.x, p.y); b != caption_button::none)
+						{
+							*out = new control_provider(m_s, b);
+							return S_OK;
+						}
+
 						int id = v->accessibility_hit(p.x, p.y);
 						if(id && m_s->node(id)) *out = new node_provider(m_s, id);
 
@@ -857,6 +1027,45 @@ namespace yurba
 			IRawElementProviderSimple* make_node(window_state* s, int id)
 			{
 				return new node_provider(s, id);
+			}
+
+			HRESULT control_provider::get_FragmentRoot(IRawElementProviderFragmentRoot** out)
+			{
+				*out = nullptr;
+
+				if(m_s->gone || !m_s->root) return UIA_E_ELEMENTNOTAVAILABLE;
+
+				m_s->root->AddRef();
+				*out = m_s->root;
+				return S_OK;
+			}
+
+			HRESULT control_provider::Navigate(NavigateDirection dir, IRawElementProviderFragment** out)
+			{
+				*out = nullptr;
+
+				const caption_buttons* all = m_s->controls();
+				if(!all || !m_s->root) return UIA_E_ELEMENTNOTAVAILABLE;
+
+				if(dir == NavigateDirection_Parent)
+				{
+					m_s->root->AddRef();
+					*out = m_s->root;
+					return S_OK;
+				}
+
+				const std::vector<caption_button> list = all->present();
+				const auto it = std::find(list.begin(), list.end(), m_b);
+				if(it == list.end()) return S_OK;
+
+				if(dir == NavigateDirection_NextSibling && it + 1 != list.end())
+					*out = new control_provider(m_s, *(it + 1));
+				else if(dir == NavigateDirection_PreviousSibling && it != list.begin())
+					*out = new control_provider(m_s, *(it - 1));
+				else if(dir == NavigateDirection_PreviousSibling && m_s->refresh() && !m_s->tree.empty())
+					*out = new node_provider(m_s, m_s->tree[0].id);
+
+				return S_OK;
 			}
 
 			HRESULT node_provider::get_FragmentRoot(IRawElementProviderFragmentRoot** out)
@@ -909,6 +1118,11 @@ namespace yurba
 							if(dir == NavigateDirection_NextSibling && it + 1 != siblings.end()) target = *(it + 1);
 							if(dir == NavigateDirection_PreviousSibling && it != siblings.begin()) target = *(it - 1);
 						}
+					}
+					else if(const caption_buttons* all = m_s->controls(); all && all->shown && dir == NavigateDirection_NextSibling)
+					{
+						*out = new control_provider(m_s, all->present().front());
+						return S_OK;
 					}
 					break;
 				}

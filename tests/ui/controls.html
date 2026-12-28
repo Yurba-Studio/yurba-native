@@ -1,0 +1,38 @@
+<!doctype html>
+<title>controls</title>
+<style>
+  :root { --bar-height: env(titlebar-area-height, 77px); }
+  body { margin: 0; background: #fff; }
+  #bar {
+    position: absolute;
+    left: env(titlebar-area-x, 5px);
+    top: env(titlebar-area-y, 6px);
+    width: env(titlebar-area-width, 50%);
+    height: var(--bar-height);
+    app-region: drag;
+  }
+  #sum { width: calc(env(titlebar-area-width, 110px) - 10px); }
+</style>
+<div id="bar"></div>
+<div id="sum"></div>
+<script>
+const overlay = navigator.windowControlsOverlay;
+
+function tell(event) {
+  const area = overlay.getTitlebarAreaRect();
+  const bar = document.getElementById('bar').getBoundingClientRect();
+
+  yurba.send('area', {
+    event: event ? event.type : 'start',
+    same: !event || (event.visible === overlay.visible && event.titlebarAreaRect.width === area.width),
+    visible: overlay.visible,
+    area: [area.x, area.y, area.width, area.height],
+    bar: [bar.x, bar.y, bar.width, bar.height],
+    sum: document.getElementById('sum').getBoundingClientRect().width,
+    page: innerWidth,
+  });
+}
+
+tell();
+overlay.ongeometrychange = tell;
+</script>

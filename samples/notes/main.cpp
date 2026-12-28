@@ -68,6 +68,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	w.min_width = 560;
 	w.min_height = 380;
 	w.frame = false;
+	w.controls = false; // the page has its own
 	w.background = native::backdrop::mica;
 
 	app.open(w);

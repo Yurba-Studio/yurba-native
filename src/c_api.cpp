@@ -134,6 +134,8 @@ extern "C"
 				opt.aumid = o["aumid"].str();
 				opt.crash_reports = option(o, "crash_reports", "crashReports").boolean(true);
 				opt.crash_dir = util::widen(option(o, "crash_dir", "crashDir").str());
+				// a program written before there were controls draws its own
+				opt.window_controls = option(o, "window_controls", "windowControls").boolean(false);
 
 				auto a = std::make_unique<app>(opt);
 				if(!a->ok() && a->primary()) return nullptr;
@@ -259,7 +261,8 @@ extern "C"
 		return guarded(
 			[&]
 			{
-				window& w = app->a->open(window_options_from(json::parse(options_json ? options_json : "{}"), window_options()));
+				window& w = app->a->open(
+					window_options_from(json::parse(options_json ? options_json : "{}"), app->a->internal()->window_defaults()));
 				hook_messages(app, w);
 
 				return w.hwnd() ? w.id() : 0;
@@ -406,6 +409,17 @@ extern "C"
 	YN_API void yn_window_set_size(yn_app* app, int window_id, int width, int height)
 	{
 		with_window(app, window_id, [&](window& w) { w.set_size(width, height); });
+	}
+
+	YN_API void yn_window_set_controls(yn_app* app, int window_id, const char* controls_json)
+	{
+		with_window(app, window_id,
+		            [&](window& w)
+		            {
+						window_controls c = w.internal()->opt.controls;
+						controls_from(parse(controls_json), c);
+						w.set_controls(c);
+					});
 	}
 
 	YN_API void yn_window_center(yn_app* app, int window_id)

@@ -326,6 +326,65 @@ static bool delay_loads(const char* dll)
 	return false;
 }
 
+// What the picture of the buttons must have, with the places and colors read from a system title bar of Windows 11.
+static void controls_picture(float scale, bool dark)
+{
+	native::caption_buttons b;
+	b.shown = true;
+	b.active = true;
+	b.dark = dark;
+	b.scale = scale;
+	b.right = 600;
+	b.bottom = 400;
+	b.hover = native::caption_button::close;
+
+	const RECT r = b.strip();
+	const int w = r.right - r.left;
+	const uint32_t page = dark ? 0xff202020 : 0xfff3f3f3;
+
+	std::vector<uint32_t> pixels((size_t) w * r.bottom, page);
+	const bool drawn = b.paint(pixels.data());
+
+	// the box that differs from the button's background
+	const auto symbol = [&](native::caption_button which)
+	{
+		const RECT c = b.bounds(which);
+		const uint32_t back = pixels[c.left - r.left + 1 + w];
+		RECT box{w, r.bottom, 0, 0};
+
+		for(int y = 0; y < c.bottom; y++)
+		{
+			for(int x = c.left - r.left; x < c.right - r.left; x++)
+			{
+				if(pixels[(size_t) y * w + x] == back) continue;
+				box = {std::min<LONG>(box.left, x), std::min<LONG>(box.top, y), std::max<LONG>(box.right, x + 1),
+				       std::max<LONG>(box.bottom, y + 1)};
+			}
+		}
+
+		return box;
+	};
+
+	const RECT close = b.bounds(native::caption_button::close);
+	const RECT square = symbol(native::caption_button::maximize);
+	const RECT line = symbol(native::caption_button::minimize);
+	const int size = (int) std::lround(10 * scale);
+	const std::string name = "buttons at " + std::to_string((int) (scale * 100)) + (dark ? " %, dark" : " %, light");
+
+	check(name + ": the close button is red", drawn && pixels[close.left - r.left + 1 + w] == 0xffc42b1c);
+	check(name + ": icons",
+	      square.right - square.left == size && square.bottom - square.top == size && line.right - line.left == size &&
+	          line.bottom - line.top <= std::ceil(scale),
+	      std::to_string(square.right - square.left) + "x" + std::to_string(square.bottom - square.top) + ", " +
+	          std::to_string(line.right - line.left) + "x" + std::to_string(line.bottom - line.top));
+
+	if(scale == 1)
+		check(name + ": where Windows has them",
+		      w == 138 && r.bottom == 31 && square.left == 63 && square.top == 10 && line.left == 18 && line.top == 15,
+		      std::to_string(square.left) + "," + std::to_string(square.top) + " " + std::to_string(line.left) + "," +
+		          std::to_string(line.top));
+}
+
 int wmain(int argc, wchar_t** argv)
 {
 	SetConsoleOutputCP(CP_UTF8);
@@ -387,6 +446,7 @@ int wmain(int argc, wchar_t** argv)
 		wo.x = 40;
 		wo.y = 40;
 		wo.frame = false;
+		wo.controls = false;
 		wo.show = false; // never takes the focus from whoever runs the test
 
 		native::window& w = app.open(wo);
@@ -1125,6 +1185,187 @@ int wmain(int argc, wchar_t** argv)
 
 			double used = cpu_ms() - before;
 			check("idle CPU", used < 150, std::to_string((int) used) + " ms of CPU in 1.5 s");
+		}
+
+		for(const float scale : {1.f, 1.5f})
+		{
+			controls_picture(scale, false);
+			controls_picture(scale, true);
+		}
+
+		{
+			native::window_options co;
+			co.url = "controls.html";
+			co.width = 600;
+			co.height = 300;
+			co.frame = false;
+			co.show = false;
+
+			native::window& c = app.open(co);
+			const HWND ch = (HWND) c.hwnd();
+
+			native::json area;
+			int reports = 0;
+			const auto listen = [&](native::window&, const std::string& type, const native::json& d)
+			{
+				if(type != "area") return;
+				area = d;
+				reports++;
+			};
+
+			const auto is = [&](const char* what, double x, double y, double width, double height)
+			{
+				const native::json& a = area[what];
+				return std::abs(a[0].number() - x) < 1 && std::abs(a[1].number() - y) < 1 && std::abs(a[2].number() - width) < 1.5 &&
+				       std::abs(a[3].number() - height) < 1.5;
+			};
+
+			// DIPs from the right edge and the top
+			const auto at = [&](native::window& of, int from_right, int y)
+			{
+				RECT r;
+				GetWindowRect((HWND) of.hwnd(), &r);
+				return SendMessageW((HWND) of.hwnd(), WM_NCHITTEST, 0, MAKELPARAM(r.right - S(from_right), r.top + S(y)));
+			};
+
+			c.on_message = listen;
+			wait_for([&] { return reports > 0; }, 10000);
+			check("controls: the page's area", area["visible"].boolean() && is("area", 0, 0, 600 - 138, 31), area.dump());
+			check("controls: env()", is("bar", 0, 0, 600 - 138, 31) && std::abs(area["sum"].number() - (600 - 148)) < 1.5, area.dump());
+
+			// the frame that shows the page
+			wait_for([&] { return c.internal()->presented; }, 5000);
+			check("controls: hit test",
+			      at(c, 115, 15) == HTMINBUTTON && at(c, 70, 15) == HTMAXBUTTON && at(c, 23, 15) == HTCLOSE &&
+			          at(c, 150, 15) == HTCAPTION && at(c, 70, 40) == HTCLIENT,
+			      std::to_string(at(c, 115, 15)) + " " + std::to_string(at(c, 70, 15)) + " " + std::to_string(at(c, 23, 15)));
+			check("controls: the edge resizes", at(c, 70, 1) == HTTOP && at(c, 1, 1) == HTTOPRIGHT && at(c, 1, 20) == HTRIGHT);
+
+			{
+				std::wstring names;
+				std::atomic<bool> finished{false};
+				std::thread client(
+					[&]
+					{
+						CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+						{
+							using Microsoft::WRL::ComPtr;
+							ComPtr<IUIAutomation> ua;
+							ComPtr<IUIAutomationElement> win;
+							ComPtr<IUIAutomationTreeWalker> walker;
+							ComPtr<IUIAutomationElement> el;
+
+							if(SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&ua))) &&
+						       SUCCEEDED(ua->ElementFromHandle(ch, &win)) && SUCCEEDED(ua->get_ControlViewWalker(&walker)))
+								walker->GetLastChildElement(win.Get(), &el);
+
+							for(int i = 0; i < 3 && el; i++)
+							{
+								CONTROLTYPEID type = 0;
+								BSTR name = nullptr;
+								BSTR id = nullptr;
+								ComPtr<IUIAutomationInvokePattern> invoke;
+								el->get_CurrentControlType(&type);
+								el->get_CurrentName(&name);
+								el->get_CurrentAutomationId(&id);
+								el->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&invoke));
+
+								if(type == UIA_ButtonControlTypeId && name && *name && invoke)
+									names += std::wstring(id ? id : L"") + L"=" + name + L" ";
+								SysFreeString(name);
+								SysFreeString(id);
+
+								ComPtr<IUIAutomationElement> before;
+								walker->GetPreviousSiblingElement(el.Get(), &before);
+								el = before;
+							}
+						}
+						CoUninitialize();
+						finished = true;
+					});
+				wait_for([&] { return finished.load(); }, 15000);
+				client.join();
+				check("controls: UI Automation", names.contains(L"Close=") && names.contains(L"Maximize=") && names.contains(L"Minimize="),
+				      native::util::narrow(names));
+			}
+
+			const auto look = [&](const std::function<void()>& change)
+			{
+				const int before = reports;
+				change();
+				return wait_for([&] { return reports > before; }, 5000);
+			};
+
+			bool told = look([&] { c.eval("yurba.native.window.setControls({ height: 52 })"); });
+			check("controls: height from the page",
+			      told && area["event"].str() == "geometrychange" && area["same"].boolean() && is("area", 0, 0, 600 - 138, 52) &&
+			          is("bar", 0, 0, 600 - 138, 52) && at(c, 70, 48) == HTMAXBUTTON,
+			      area.dump());
+
+			told = look([&] { c.set_size(500, 300); });
+			check("controls: the area follows the window", told && is("area", 0, 0, 500 - 138, 52) && is("bar", 0, 0, 500 - 138, 52),
+			      area.dump());
+
+			// the style alone: a hidden window can't be maximized without showing it
+			const LONG_PTR style = GetWindowLongPtrW(ch, GWL_STYLE);
+			SetWindowLongPtrW(ch, GWL_STYLE, style | WS_MAXIMIZE);
+			c.internal()->update_controls();
+			const std::wstring restore = c.internal()->controls.name(native::caption_button::maximize);
+			const bool top = at(c, 70, 0) == HTMAXBUTTON;
+			SetWindowLongPtrW(ch, GWL_STYLE, style);
+			c.internal()->update_controls();
+			check("controls: restore while maximized",
+			      top && !restore.empty() && restore != c.internal()->controls.name(native::caption_button::maximize),
+			      native::util::narrow(restore));
+
+			told = look([&] { c.set_controls(false); });
+			check("controls: off",
+			      told && !area["visible"].boolean(true) && is("area", 0, 0, 0, 0) && is("bar", 5, 6, 250, 77) &&
+			          std::abs(area["sum"].number() - 100) < 1 && at(c, 23, 15) == HTCLIENT,
+			      area.dump());
+			look([&] { c.set_controls(true); });
+
+			int closes = 0;
+			c.on_close = [&](native::window&)
+			{
+				closes++;
+				return closes > 1;
+			};
+			const auto press = [&](WPARAM down, WPARAM up)
+			{
+				SendMessageW(ch, WM_NCLBUTTONDOWN, down, 0);
+				SendMessageW(ch, WM_NCLBUTTONUP, up, 0);
+				wait_for([] { return false; }, 100);
+			};
+
+			press(HTCLOSE, HTMINBUTTON);
+			check("controls: let go elsewhere", closes == 0);
+			press(HTCLOSE, HTCLOSE);
+			check("controls: close asks on_close", closes == 1 && IsWindow(ch));
+			press(HTCLOSE, HTCLOSE);
+			check("controls: close", closes == 2 && !IsWindow(ch));
+
+			co.resizable = false;
+			reports = 0;
+			native::window& fixed = app.open(co);
+			fixed.on_message = listen;
+			wait_for([&] { return reports > 0; }, 10000);
+			check("controls: no maximize button in a fixed window",
+			      is("area", 0, 0, 600 - 92, 31) && at(fixed, 70, 15) == HTMINBUTTON && at(fixed, 23, 15) == HTCLOSE, area.dump());
+			fixed.close();
+
+			// the C API's default
+			native::app_options& options = app.internal()->opt;
+			options.window_controls = false;
+			const auto from = [&](const char* text)
+			{
+				return native::window_options_from(native::json::parse(text), app.internal()->window_defaults()).controls;
+			};
+			check("controls: options", !from("{}").visible && from("{\"controls\":true}").visible &&
+			                               from("{\"controls\":{\"height\":40}}").visible &&
+			                               from("{\"controls\":{\"height\":40}}").height == 40);
+			options.window_controls = true;
+			check("controls: on by default", from("{}").visible && !from("{\"controls\":false}").visible);
 		}
 
 		w.eval("yurba.native.window.close()");

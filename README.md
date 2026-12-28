@@ -26,8 +26,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 - **Native functions**: C++ functions exposed as `yurba.native.<module>.<function>()`, returning promises; answered at
   once or later from any thread, thrown exceptions reject the promise, bytes arrive as `Uint8Array`. Only the app's
   own origin and listed trusted origins may call them.
-- **Windows**: Win32 windows from YurbaDisplay; frameless with the title bar in CSS (`app-region: drag`) and
-  resizable edges, Mica, acrylic or transparent backdrops, shown after the first frame is drawn, per-monitor DPI.
+- **Windows**: Win32 windows from YurbaDisplay; frameless with the title bar in CSS (`app-region: drag`), Windows'
+  minimize, maximize and close buttons over the page and resizable edges, Mica, acrylic or transparent backdrops,
+  shown after the first frame is drawn, per-monitor DPI.
 - **Built-in modules**: files, dialogs, the clipboard, the shell, a settings store, the tray, window and popup menus,
   application hot keys, toast notifications with a tray balloon fallback, printing and PDFs.
 - **Windows integration**: file inputs through the Windows file dialog, drag and drop from Explorer, UI Automation

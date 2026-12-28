@@ -32,6 +32,7 @@ set(YN_SOURCES
     src/pack.cpp
     src/app.cpp
     src/window.cpp
+    src/controls.cpp
     src/modules.cpp
     src/dialogs.cpp
     src/menus.cpp

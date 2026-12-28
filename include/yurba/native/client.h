@@ -136,6 +136,8 @@ namespace yurba
 				void set_always_on_top(bool on);
 				// DIPs of the client area
 				void set_size(int width, int height);
+				// for a frame = false window
+				void set_controls(const window_controls& c);
 				void center();
 				// each blocks for as long as the printer driver takes
 				bool print(const print_options& o = print_options());

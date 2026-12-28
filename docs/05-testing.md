@@ -15,6 +15,9 @@ dist\x64-release\native_client_test.exe
 - binary data and Unicode;
 - `fs`, `store`, `window`;
 - `app-region` and window edges;
+- the buttons of a frameless window: hit test, close through `on_close`, the page's `env()` and
+  `navigator.windowControlsOverlay`, pixels at 100 % and 150 %. Minimizing and maximizing with them isn't checked,
+  since that shows the window;
 - clicks and typing through window messages;
 - navigating to a foreign site, a second instance, a crash report, idling without load (usually 0-15 ms of CPU in
   1.5 s; the check fails at 150 ms);

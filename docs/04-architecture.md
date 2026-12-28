@@ -27,6 +27,7 @@ the view, input, menus, UI Automation and drag and drop through `display::window
 | `src/native_impl.h` | What `app`, `window` and the modules share |
 | `src/app.cpp` | The application: Embed initialisation, the message loop, single instance, serving pages, trusted origins, `--dev` |
 | `src/window.cpp` | A window: the view's output, input, `app-region`, frameless borders, menus, DPI |
+| `src/controls.*` | The minimize, maximize and close buttons of frameless windows |
 | `src/modules.cpp` | The built-in modules |
 | `src/dialogs.cpp`, `src/menus.cpp`, `src/tray.cpp` | File dialogs and the message box, menus, the tray icon |
 | `src/pack.*`, `tools/yurba-pack.cpp` | The `.ynpk` format and the packing tool |
@@ -62,6 +63,14 @@ Frameless windows have no [`WS_SYSMENU`](https://learn.microsoft.com/en-us/windo
 [`WM_NCHITTEST`](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-nchittest) themselves:
 `embed::view::drag_region` decides where `app-region: drag` is, and the window edges stay resizable. Controls, links
 and fields inside a drag region stay clickable.
+
+The library's buttons are drawn into the swap chain's buffer after the page's texture is copied there, so the
+texture keeps only the page. Their icons are glyphs of Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10),
+minimize a line on whole pixels; sizes and colours are those of the Windows 11 theme. `WM_NCHITTEST` answers
+`HTMINBUTTON`, `HTMAXBUTTON` and `HTCLOSE` over them, which gives the snap layouts, and the `WM_NC...` mouse
+messages of the buttons stop there, because `DefWindowProc` draws buttons of its own. The outermost 4 CSS pixels
+still resize the window. For UI Automation they follow the document among the window's children, with the names of
+the Windows system menu.
 
 ## The message loop
 

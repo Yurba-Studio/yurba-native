@@ -2,8 +2,9 @@
 
 ## A whole application
 
-A frameless Mica window whose page calls a C++ function, writes a file, opens a file dialog and follows the window's
-state. A second launch hands its arguments to the running copy.
+A frameless Mica window whose page draws the title bar, calls a C++ function, writes a file, opens a file dialog
+and follows the window's state. The library draws the minimize, maximize and close buttons over the page. A second
+launch hands its arguments to the running copy.
 
 ```cpp
 // main.cpp
@@ -20,7 +21,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 
     native::window_options w;
     w.title = "Notes";
-    w.frame = false;                      // the page draws the title bar
+    w.frame = false;                      // the page draws the title bar; w.controls = false: and its buttons
     w.background = native::backdrop::mica;
     app.open(w);                          // ui/index.html
     return app.run();
@@ -40,9 +41,10 @@ yurba_native_add_app(notes UI ui)          # the ui folder is packed into the ex
 <title>Notes</title>
 <style>
   html { background: transparent; }
-  header { app-region: drag; height: 32px; }
+  /* what the window's buttons leave of the title bar */
+  header { app-region: drag; width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 32px); }
 </style>
-<header>Notes <button onclick="yurba.native.window.close()">×</button></header>
+<header>Notes</header>
 <script type="module" src="app.js"></script>
 ```
 

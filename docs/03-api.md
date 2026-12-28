@@ -64,6 +64,7 @@ thread that will run it.
 | `width`, `height`, `min_width`, `min_height` | 1024, 720, 200, 120 | CSS pixels, scaled to the monitor's DPI. |
 | `x`, `y` | `INT32_MIN` | Screen pixels; `INT32_MIN`: centred on the cursor's monitor. |
 | `frame` | `true` | `false`: the page draws the title bar (`app-region: drag`). |
+| `controls` | shown | The [buttons](#buttons-of-a-frameless-window) of a `frame = false` window; `false`: the page draws its own. |
 | `background` | `backdrop::none` | `mica`, `acrylic` (Windows 11), `transparent` (frameless only). |
 | `title_theme` | `theme::system` | A `light` or `dark` caption. |
 | `resizable`, `maximized`, `always_on_top`, `taskbar` | `true`, `false`, `false`, `true` | |
@@ -78,6 +79,7 @@ thread that will run it.
 | `set_title`, `title`, `show`, `hide`, `visible`, `focus` | |
 | `minimize`, `maximize`, `restore`, `maximized`, `minimized`, `set_fullscreen`, `fullscreen`, `set_always_on_top` | |
 | `set_size(w, h)`, `center()` | `set_size` takes the client area in CSS pixels. |
+| `set_controls(window_controls)` | The [buttons](#buttons-of-a-frameless-window) of a `frame = false` window. |
 | `print`, `print_dialog`, `print_to_pdf`, `print_page_count` | [Printing](#printing); each blocks for as long as the printer driver takes. |
 | `open_devtools(show)`, `close_devtools()`, `devtools_open()` | `open_devtools` returns the developer tools' window, null when `app_options::devtools` is off. |
 | `set_menu(items)`, `clear_menu()` | The window's [menu bar](#menus-and-hot-keys). |
@@ -91,6 +93,42 @@ thread that will run it.
 | `on_navigate` | A URL outside the app: return `true` to let the window go there, `false` to refuse. Without it http, https, mailto and tel links open in the default program and the window stays. |
 | `on_console` | Console output: level 0 log, 1 info, 2 warn, 3 error, 4 debug. |
 | `on_choose_files` | A file input: return `true` and call `done` later on the app's thread (empty: cancelled), or `false` to show the open dialog. |
+
+### Buttons of a frameless window
+
+A `frame = false` window has minimize, maximize (restore while maximized) and close buttons at the top right, over
+the page. They look and act like those of other Windows windows: size, icons, hover and pressed colours, the grey
+of an inactive window, high contrast, the snap layouts of Windows 11. The close button goes through `on_close` and
+`preventClose`. A window with `resizable = false` has no maximize button, one with `taskbar = false` no minimize
+button, a full-screen window none at all.
+
+`window_options::controls`, `set_controls` and `yurba.native.window.setControls` take `false`, `true` or:
+
+| `window_controls` | In pages, C and .NET JSON | Default | Meaning |
+| --- | --- | --- | --- |
+| `visible` | `visible` | `true` | `false`: the page draws its own buttons. |
+| `height` | `height` | 0 | CSS pixels; 0: a Windows title bar's (31 at 100 %). |
+| `color` | `color` | empty | Behind the buttons, `#RGB`, `#RRGGBB` or `#RRGGBBAA`; empty: the page shows through. |
+| `symbol_color` | `symbolColor` | empty | The icons, in the same form; empty: black or white, by `title_theme`. |
+
+```cpp
+w.controls = false;                    // none
+w.controls.height = 52;                // as tall as the page's title bar
+w.controls.symbol_color = "#e8e8e8";
+```
+
+```js
+yurba.native.window.setControls({ height: 52 });   // what is left out stays as it is
+```
+
+The page lays out its title bar with the [Window Controls
+Overlay](https://developer.mozilla.org/en-US/docs/Web/API/Window_Controls_Overlay_API) API: `env(titlebar-area-x)`,
+`-y`, `-width` and `-height` are the part the buttons leave free, and `navigator.windowControlsOverlay` has
+`visible`, `getTitlebarAreaRect()` and the `geometrychange` event. Without buttons `env()` takes its fallback.
+
+Windows opened without `controls` by a page (`app.openWindow`) or through the C API follow
+`app_options::window_controls`: `true` in C++, `false` for a C program that doesn't set `"window_controls"`, so a
+program made before these buttons keeps its own when it gets a newer DLL.
 
 ## Native functions
 
@@ -142,7 +180,7 @@ Every page of the app gets these modules under `yurba.native`. `app_options::bui
 | Module | Functions |
 | --- | --- |
 | `app` | `info()` (name, id, version from the exe's resources, arguments, `dev`, `paths`, `crashReport`), `quit(code)`, `openWindow(options)` → id, `emit(type, data)`, `setAccelerators([{key, id}])`, `clearAccelerators()` |
-| `window` | `openDevTools()`, `closeDevTools()`, `minimize`, `maximize`, `restore`, `toggleMaximize`, `isMaximized`, `isMinimized`, `setFullscreen`, `isFullscreen`, `setAlwaysOnTop`, `setSize(w, h)`, `center`, `setTitle`, `show`, `hide`, `focus`, `close`, `preventClose(on)`, `id` |
+| `window` | `openDevTools()`, `closeDevTools()`, `minimize`, `maximize`, `restore`, `toggleMaximize`, `isMaximized`, `isMinimized`, `setFullscreen`, `isFullscreen`, `setAlwaysOnTop`, `setSize(w, h)`, `setControls(controls)`, `center`, `setTitle`, `show`, `hide`, `focus`, `close`, `preventClose(on)`, `id` |
 | `fs` | `readText`, `readBytes`, `writeText`, `writeBytes`, `appendText`, `exists`, `stat`, `list`, `mkdir`, `remove(path, {recursive, trash, force})`, `rename(from, to, {overwrite})`, `copy(from, to, {overwrite})` |
 | `dialog` | `open({title, filters, multiple, folder, defaultPath, buttonLabel})`, `save(...)`, `message({message, detail, title, type, buttons, defaultButton})` → button index, `confirm(text, title)` → boolean |
 | `clipboard` | `readText`, `writeText` |
@@ -262,7 +300,7 @@ without WebGL. Building ANGLE: [V8 and ANGLE](https://github.com/Yurba-Studio/yu
 `include/yurba/native/c.h` with `yurba-native.dll` (x64) is for C, C#, Rust, Go, Python and other languages:
 
 ```c
-yn_app* app = yn_app_create("{\"name\":\"Notes\"}");
+yn_app* app = yn_app_create("{\"name\":\"Notes\",\"window_controls\":true}");
 yn_expose(app, "math.add", on_add, NULL);      /* answer: yn_call_resolve(call, "5") */
 yn_window_open(app, "{\"frame\":false,\"backdrop\":\"mica\"}");
 return yn_app_run(app);
@@ -287,6 +325,7 @@ return yn_app_run(app);
 | `yn_window_load`, `yn_window_send`, `yn_window_eval`, `yn_window_close`, `yn_window_hwnd` | A window by its id. |
 | `yn_window_reload`, `yn_window_url`, `yn_window_title`, `yn_window_set_title` | A returned string is valid until the next call of `yn_window_url` or `yn_window_title`. |
 | `yn_window_show`, `_hide`, `_visible`, `_focus`, `_minimize`, `_maximize`, `_restore`, `_maximized`, `_minimized`, `_set_fullscreen`, `_fullscreen`, `_set_always_on_top`, `_set_size`, `_center` | As the methods of [`window`](#window). |
+| `yn_window_set_controls` | The [buttons](#buttons-of-a-frameless-window) as JSON: `false`, `true` or an object. |
 | `yn_window_set_menu` | The menu bar as JSON; NULL removes it. |
 | `yn_window_print`, `_print_dialog`, `_print_to_pdf`, `_print_page_count` | [Printing](#printing), with the options of pages as JSON. |
 | `yn_window_open_devtools`, `_close_devtools`, `_devtools_open` | The first returns the id of the developer tools' window. |
@@ -318,12 +357,12 @@ A C++ exception inside the engine ends the process with a [crash report](04-arch
 leaving the DLL; callbacks must not throw either.
 
 Options are JSON strings. App options use the C++ field names (`name`, `id`, `single_instance`,
-`quit_on_last_window_closed`, `jit`, `network`, `builtins`, `ui_dir`, `dev`, `trusted_origins`, `devtools`, `toasts`,
-`aumid`, `crash_reports`, `crash_dir`; the camelCase forms `singleInstance`, `quitOnLastWindowClosed`, `uiDir`,
-`trustedOrigins`, `crashReports`, `crashDir` work too). Window options use the same camelCase
-keys as `app.openWindow()` in pages: `title`, `url`, `width`, `height`, `minWidth`, `minHeight`, `x`, `y` (both or
-neither), `resizable`, `frame`, `backdrop` (`none`, `mica`, `acrylic`, `transparent`), `theme` (`system`, `light`,
-`dark`), `show`, `maximized`, `alwaysOnTop`, `taskbar`.
+`quit_on_last_window_closed`, `jit`, `network`, `builtins`, `ui_dir`, `dev`, `trusted_origins`, `devtools`,
+`toasts`, `aumid`, `crash_reports`, `crash_dir`, `window_controls`; the camelCase forms `singleInstance`,
+`quitOnLastWindowClosed`, `uiDir`, `trustedOrigins`, `crashReports`, `crashDir`, `windowControls` work too). Window
+options use the same camelCase keys as `app.openWindow()` in pages: `title`, `url`, `width`, `height`, `minWidth`,
+`minHeight`, `x`, `y` (both or neither), `resizable`, `frame`, `controls`, `backdrop` (`none`, `mica`, `acrylic`,
+`transparent`), `theme` (`system`, `light`, `dark`), `show`, `maximized`, `alwaysOnTop`, `taskbar`.
 
 Strings are UTF-8. Everything runs on the app's thread except `yn_call_resolve`, `yn_call_reject` and `yn_app_post`,
 which may be called from any thread. A handler gets each call as a `yn_call*` that must be answered exactly once;

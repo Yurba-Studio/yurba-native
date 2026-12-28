@@ -32,6 +32,21 @@ namespace yurba
 			dark,
 		};
 
+		// The minimize, maximize and close buttons the library draws over the page of a frame = false window. As they are,
+		// they look like those of other windows.
+		struct window_controls
+		{
+				bool visible = true;
+				int height = 0; // DIPs; 0: a Windows title bar's
+				// #RGB, #RRGGBB or #RRGGBBAA; empty: the page shows through, and the theme's black or white
+				std::string color;
+				std::string symbol_color;
+
+				window_controls() = default;
+
+				window_controls(bool on) : visible(on) {}
+		};
+
 		// sizes in DIPs
 		struct window_options
 		{
@@ -44,8 +59,10 @@ namespace yurba
 				int x = INT32_MIN; // screen px; INT32_MIN: centered on the cursor's monitor
 				int y = INT32_MIN;
 				bool resizable = true;
-				// false: the page draws its own title bar with app-region: drag
+				// false: the page draws its own title bar with app-region: drag, and the library the buttons (controls)
 				bool frame = true;
+				// false: the page draws its own buttons too; used with frame = false
+				window_controls controls;
 				backdrop background = backdrop::none;
 				theme title_theme = theme::system;
 				bool show = true; // shown once the first page is drawn
@@ -65,6 +82,8 @@ namespace yurba
 				bool jit = true;
 				bool network = true; // false: pages get only the app's files
 				bool builtins = true;
+				// the window_options::controls of windows opened without them by a page (app.openWindow) or the C API
+				bool window_controls = true;
 				// also --ui <folder> or YURBA_NATIVE_UI
 				std::wstring ui_dir;
 				// also --dev or YURBA_NATIVE_DEV=1

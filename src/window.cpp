@@ -139,6 +139,7 @@ namespace yurba
 			}
 
 			view->set_bridge(a->bridge);
+			update_controls();
 			load_url(opt.url);
 		}
 
@@ -221,7 +222,8 @@ namespace yurba
 			if(!view->render(ui.Get())) return;
 
 			// the engine's Direct2D uses the same immediate context from its threads: present_copy takes its lock
-			if(surface->present_copy(ui.Get(), 1) == display::present_result::lost)
+			const display::present_result r = controls.shown ? present_with_controls() : surface->present_copy(ui.Get(), 1);
+			if(r == display::present_result::lost)
 			{
 				a->device_lost();
 				return;
@@ -230,6 +232,140 @@ namespace yurba
 			need_present = false;
 			presented = true;
 			show_first();
+		}
+
+		display::present_result window::impl::present_with_controls()
+		{
+			ID3D11Texture2D* frame = surface->back_buffer();
+			if(!frame) return a->gpu->removed() ? display::present_result::lost : display::present_result::failed;
+
+			{
+				display::d3d11::device::lock lock(*a->gpu);
+				a->gpu->context()->CopyResource(frame, ui.Get());
+				controls.paint(frame, ui.Get(), *a->gpu, a->shares_engine_device);
+			}
+
+			return surface->present(1);
+		}
+
+		void window::impl::repaint()
+		{
+			need_present = true;
+			a->wake();
+		}
+
+		void window::impl::update_controls()
+		{
+			if(!win) return; // still in create()
+
+			const RECT before = controls.strip();
+			const bool shown_before = controls.shown;
+
+			controls.look = opt.controls;
+			controls.shown = !opt.frame && opt.controls.visible && !win->fullscreen();
+			controls.can_minimize = opt.taskbar; // a window without a taskbar button would be gone
+			controls.can_maximize = opt.resizable;
+			controls.maximized = IsZoomed(hwnd) != FALSE;
+			controls.dark = opt.title_theme == theme::dark || (opt.title_theme == theme::system && display::system_dark());
+			controls.scale = scale;
+			controls.right = width;
+			controls.bottom = height;
+
+			if(!controls.shown) set_control_state(caption_button::none, caption_button::none);
+
+			const RECT strip = controls.strip();
+			if(shown_before != controls.shown || !EqualRect(&before, &strip)) repaint();
+
+			const RECT area = controls.shown ? RECT{0, 0, strip.left, strip.bottom} : RECT{};
+			if(!view || EqualRect(&area, &titlebar)) return;
+
+			titlebar = area;
+			const embed::rect free{0, 0, area.right, area.bottom};
+			view->set_titlebar_area(controls.shown ? &free : nullptr);
+			a->wake();
+		}
+
+		void window::impl::set_control_state(caption_button hover, caption_button pressed)
+		{
+			if(hover == controls.hover && pressed == controls.pressed) return;
+
+			controls.hover = hover;
+			controls.pressed = pressed;
+			repaint();
+		}
+
+		void window::impl::press_control(caption_button b)
+		{
+			switch(b)
+			{
+			case caption_button::minimize:
+				ShowWindow(hwnd, SW_MINIMIZE);
+				break;
+			case caption_button::maximize:
+				ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+				break;
+			case caption_button::close:
+				PostMessageW(hwnd, WM_CLOSE, 0, 0);
+				break;
+			default:
+				break;
+			}
+		}
+
+		// The buttons' mouse messages. DefWindowProc must not see them: it draws buttons of its own.
+		bool window::impl::controls_message(UINT msg, WPARAM wp)
+		{
+			const caption_button none = caption_button::none;
+			const caption_button b = controls.shown ? button_of_hit(wp) : none;
+
+			switch(msg)
+			{
+			case WM_NCMOUSEMOVE:
+				if(b != none && !controls_tracking)
+				{
+					TRACKMOUSEEVENT t{sizeof(t), TME_LEAVE | TME_NONCLIENT, hwnd, 0};
+					controls_tracking = TrackMouseEvent(&t) != FALSE;
+				}
+				// the button may have been let go outside of the window
+				set_control_state(b, GetKeyState(VK_LBUTTON) < 0 ? controls.pressed : none);
+				return b != none;
+
+			case WM_NCMOUSELEAVE:
+				controls_tracking = false;
+				set_control_state(none, none);
+				return false;
+
+			case WM_MOUSEMOVE:
+				set_control_state(none, none);
+				return false;
+
+			case WM_NCLBUTTONDOWN:
+			case WM_NCLBUTTONDBLCLK:
+				if(b != none) set_control_state(b, b);
+				return b != none;
+
+			case WM_NCLBUTTONUP:
+			{
+				const bool click = b != none && controls.pressed == b;
+				set_control_state(controls.hover, none);
+				if(click) press_control(b);
+				return b != none;
+			}
+
+			case WM_ACTIVATE:
+				controls.active = LOWORD(wp) != WA_INACTIVE;
+				if(controls.shown) repaint();
+				return false;
+
+			case WM_SETTINGCHANGE:
+			case WM_SYSCOLORCHANGE:
+			case WM_THEMECHANGED:
+				update_controls();
+				if(controls.shown) repaint();
+				return false;
+			}
+
+			return false;
 		}
 
 		void window::impl::show_first()
@@ -246,6 +382,7 @@ namespace yurba
 			pending_resize = false;
 			if(!view) return;
 
+			update_controls();
 			view->resize(width, height, scale);
 			resize_buffers();
 
@@ -330,11 +467,19 @@ namespace yurba
 
 		void window::impl::on_state(display::window&)
 		{
+			update_controls();
 			set_state_event();
 		}
 
 		LRESULT window::impl::on_hit_test(display::window&, int x, int y)
 		{
+			if(const caption_button b = controls.at(x, y); b != caption_button::none)
+			{
+				// a narrow edge of the window still resizes it
+				const int edge = opt.resizable && !IsZoomed(hwnd) ? (int) std::lround(4 * scale) : 0;
+				return y >= edge && x < width - edge ? hit_code(b) : HTCLIENT;
+			}
+
 			if(view && !a->in_tick && view->drag_region(x, y)) return HTCAPTION;
 			return HTCLIENT;
 		}
@@ -365,6 +510,8 @@ namespace yurba
 			// messages of CreateWindowEx come before create() has the handle
 			if(!hwnd) hwnd = dw.hwnd();
 			handled = true;
+
+			if(controls_message(msg, wp)) return 0;
 
 			// a handler's message box can pump input while update() is on the stack
 			bool busy = a->in_tick != 0 || !view;
@@ -912,6 +1059,13 @@ namespace yurba
 			if(m->win) m->win->set_size(width, height);
 		}
 
+		void window::set_controls(const window_controls& c)
+		{
+			m->opt.controls = c;
+			m->update_controls();
+			if(m->controls.shown) m->repaint();
+		}
+
 		bool window::print(const embed::print_options& o)
 		{
 			return m->view && m->view->print(o);
@@ -1038,6 +1192,13 @@ namespace yurba
 			DestroyWindow(m->hwnd);
 		}
 
+		window_options app::impl::window_defaults() const
+		{
+			window_options o;
+			o.controls.visible = opt.window_controls;
+			return o;
+		}
+
 		window_options window_options_from(const json& j, const window_options& base)
 		{
 			window_options o = base;
@@ -1058,6 +1219,7 @@ namespace yurba
 
 			o.resizable = j["resizable"].boolean(o.resizable);
 			o.frame = j["frame"].boolean(o.frame);
+			controls_from(j["controls"], o.controls);
 
 			std::string bd = j["backdrop"].str();
 			if(bd == "mica")

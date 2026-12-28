@@ -34,7 +34,8 @@ extern "C"
 	typedef void (*yn_message_handler)(int window_id, const char* type, const char* data_json, void* user);
 
 	/* keys: name, id, single_instance, quit_on_last_window_closed, jit, network, builtins, ui_dir, dev, trusted_origins,
-	 * devtools, toasts, aumid, crash_reports, crash_dir */
+	 * devtools, toasts, aumid, crash_reports, crash_dir, window_controls (false if left out: what windows opened without
+	 * "controls" have) */
 	YN_API yn_app* yn_app_create(const char* options_json);
 	YN_API void yn_app_destroy(yn_app* app);
 	/* 0 in a second copy of a single-instance app, which should exit */
@@ -58,7 +59,7 @@ extern "C"
 	/* single_instance: another copy was started; a NULL handler removes it */
 	YN_API void yn_on_second_instance(yn_app* app, yn_second_instance_handler handler, void* user);
 
-	/* keys: title, url, width, height, minWidth, minHeight, x, y, resizable, frame, backdrop, theme, show, maximized,
+	/* keys: title, url, width, height, minWidth, minHeight, x, y, resizable, frame, controls, backdrop, theme, show, maximized,
  * alwaysOnTop, taskbar. Returns the window id, 0 on failure. */
 	YN_API int yn_window_open(yn_app* app, const char* options_json);
 	YN_API void yn_window_close(yn_app* app, int window_id);
@@ -88,6 +89,8 @@ extern "C"
 	YN_API void yn_window_set_always_on_top(yn_app* app, int window_id, int on);
 	/* DIPs of the client area */
 	YN_API void yn_window_set_size(yn_app* app, int window_id, int width, int height);
+	/* false, true or {"visible", "height", "color", "symbolColor"}: what the object leaves out stays as it is */
+	YN_API void yn_window_set_controls(yn_app* app, int window_id, const char* controls_json);
 	YN_API void yn_window_center(yn_app* app, int window_id);
 	/* the items of menu.setWindowMenu() in pages; NULL removes the menu bar */
 	YN_API void yn_window_set_menu(yn_app* app, int window_id, const char* items_json);
