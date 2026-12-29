@@ -61,15 +61,15 @@ can show Mica, acrylic and real transparency behind the page. A window is shown 
 Frameless windows have no [`WS_SYSMENU`](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-styles)
 (otherwise DWM draws ghost caption buttons through a Mica or transparent title bar) and answer
 [`WM_NCHITTEST`](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-nchittest) themselves:
-`embed::view::drag_region` decides where `app-region: drag` is, and the window edges stay resizable. Controls, links
-and fields inside a drag region stay clickable.
+`embed::view::drag_region` decides where `app-region: drag` is. The resize edges are outside the page on the left, the
+right and the bottom, and its first rows at the top. Controls, links and fields inside a drag region stay clickable.
 
 The library's buttons are drawn into the swap chain's buffer after the page's texture is copied there, so the
 texture keeps only the page. Their icons are glyphs of Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10),
 minimize a line on whole pixels; sizes and colours are those of the Windows 11 theme. `WM_NCHITTEST` answers
 `HTMINBUTTON`, `HTMAXBUTTON` and `HTCLOSE` over them, which gives the snap layouts, and the `WM_NC...` mouse
-messages of the buttons stop there, because `DefWindowProc` draws buttons of its own. The outermost 4 CSS pixels
-still resize the window. For UI Automation they follow the document among the window's children, with the names of
+messages of the buttons stop there, because `DefWindowProc` draws buttons of its own. The first 4 CSS pixels at
+the top still resize the window. For UI Automation they follow the document among the window's children, with the names of
 the Windows system menu.
 
 ## The message loop

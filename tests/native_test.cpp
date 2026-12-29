@@ -559,7 +559,8 @@ int wmain(int argc, wchar_t** argv)
 		};
 
 		RECT wr;
-		GetWindowRect(hwnd, &wr);
+		GetClientRect(hwnd, &wr);
+		MapWindowPoints(hwnd, nullptr, (POINT*) &wr, 2);
 
 		auto hit = [&](int x, int y)
 		{
@@ -570,8 +571,14 @@ int wmain(int argc, wchar_t** argv)
 		check("button in the bar is no-drag", hit(240, 20) == HTCLIENT);
 		check("app-region: no-drag", hit(310, 20) == HTCLIENT, std::to_string(hit(310, 20)));
 		check("page body is client", hit(300, 300) == HTCLIENT);
-		check("resize edge", SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(wr.left + 1, wr.top + S(200))) == HTLEFT &&
-		                         SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(wr.left + S(320), wr.top + 1)) == HTTOP);
+		const auto pixel = [&](int x, int y)
+		{
+			return SendMessageW(hwnd, WM_NCHITTEST, 0, MAKELPARAM(x, y));
+		};
+		check("resize edges", pixel(wr.left - 1, wr.top + S(200)) == HTLEFT && pixel(wr.right, wr.top + S(200)) == HTRIGHT &&
+		                          pixel(wr.left + S(320), wr.bottom) == HTBOTTOM && pixel(wr.left + S(320), wr.top + 1) == HTTOP);
+		check("the page up to the window's edges",
+		      pixel(wr.right - 1, wr.top + S(200)) == HTCLIENT && pixel(wr.left + S(320), wr.bottom - 1) == HTCLIENT);
 
 		SendMessageW(hwnd, WM_MOUSEMOVE, 0, MAKELPARAM(S(60), S(100)));
 		SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(S(60), S(100)));
@@ -1235,7 +1242,8 @@ int wmain(int argc, wchar_t** argv)
 			const auto at = [&](native::window& of, int from_right, int y)
 			{
 				RECT r;
-				GetWindowRect((HWND) of.hwnd(), &r);
+				GetClientRect((HWND) of.hwnd(), &r);
+				MapWindowPoints((HWND) of.hwnd(), nullptr, (POINT*) &r, 2);
 				return SendMessageW((HWND) of.hwnd(), WM_NCHITTEST, 0, MAKELPARAM(r.right - S(from_right), r.top + S(y)));
 			};
 
@@ -1250,7 +1258,8 @@ int wmain(int argc, wchar_t** argv)
 			      at(c, 115, 15) == HTMINBUTTON && at(c, 70, 15) == HTMAXBUTTON && at(c, 23, 15) == HTCLOSE &&
 			          at(c, 150, 15) == HTCAPTION && at(c, 70, 40) == HTCLIENT,
 			      std::to_string(at(c, 115, 15)) + " " + std::to_string(at(c, 70, 15)) + " " + std::to_string(at(c, 23, 15)));
-			check("controls: the edge resizes", at(c, 70, 1) == HTTOP && at(c, 1, 1) == HTTOPRIGHT && at(c, 1, 20) == HTRIGHT);
+			check("controls: the edge resizes", at(c, 70, 1) == HTTOP && at(c, 1, 1) == HTTOPRIGHT && at(c, -1, 20) == HTRIGHT);
+			check("controls: close reaches the edge", at(c, 1, 20) == HTCLOSE);
 
 			{
 				std::wstring names;

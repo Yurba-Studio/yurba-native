@@ -475,9 +475,9 @@ namespace yurba
 		{
 			if(const caption_button b = controls.at(x, y); b != caption_button::none)
 			{
-				// a narrow edge of the window still resizes it
+				// a narrow edge at the top still resizes the window
 				const int edge = opt.resizable && !IsZoomed(hwnd) ? (int) std::lround(4 * scale) : 0;
-				return y >= edge && x < width - edge ? hit_code(b) : HTCLIENT;
+				return y >= edge ? hit_code(b) : HTCLIENT;
 			}
 
 			if(view && !a->in_tick && view->drag_region(x, y)) return HTCAPTION;
